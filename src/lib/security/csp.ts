@@ -20,7 +20,18 @@
  */
 
 type CspOptions = {
-  nonce: string;
+  /**
+   * Omit for routes that are statically rendered and served from the CDN.
+   *
+   * A nonce has to be minted per request, and Next can only stamp it onto its
+   * scripts while rendering - so any route carrying one must render per
+   * request. That is the correct trade inside /admin, where a hostile script
+   * would reach a session and privileged actions, and the pages are dynamic
+   * anyway. It is a bad trade on public marketing pages, where it costs the
+   * full route cache on every visit and defends against an injection vector
+   * that does not exist: nothing public renders user content as HTML.
+   */
+  nonce?: string;
   isDevelopment: boolean;
 };
 
@@ -52,16 +63,25 @@ export function buildContentSecurityPolicy({
     ['default-src', ["'self'"]],
     [
       'script-src',
-      [
-        "'self'",
-        `'nonce-${nonce}'`,
-        // Next loads its chunks from a script that already carries the nonce;
-        // strict-dynamic lets those load without listing every filename.
-        "'strict-dynamic'",
-        // React rebuilds server stack traces in the browser with eval during
-        // development only. Production needs no eval from React or Next.
-        isDevelopment && "'unsafe-eval'",
-      ],
+      nonce
+        ? [
+            "'self'",
+            `'nonce-${nonce}'`,
+            // Next loads its chunks from a script that already carries the
+            // nonce; strict-dynamic lets those load without listing filenames.
+            "'strict-dynamic'",
+            // React rebuilds server stack traces in the browser with eval
+            // during development only. Production needs none.
+            isDevelopment && "'unsafe-eval'",
+          ]
+        : [
+            // Static routes: Next's hydration scripts are inline and carry no
+            // nonce, so they need 'unsafe-inline'. Everything else still has
+            // to come from this origin.
+            "'self'",
+            "'unsafe-inline'",
+            isDevelopment && "'unsafe-eval'",
+          ],
     ],
     // See note 1 above.
     ['style-src', ["'self'", "'unsafe-inline'"]],

@@ -92,3 +92,33 @@ describe('createNonce', () => {
     expect(createNonce().length).toBeGreaterThanOrEqual(22);
   });
 });
+
+describe('static policy (public routes, no nonce)', () => {
+  const policy = buildContentSecurityPolicy({ isDevelopment: false });
+
+  it('allows inline script, which is what statically rendered pages need', () => {
+    // Next's hydration scripts are inline and carry no nonce on a prerendered
+    // page. Without this the page ships but never hydrates.
+    expect(directive(policy, 'script-src')).toContain("'unsafe-inline'");
+  });
+
+  it('drops strict-dynamic, which is meaningless without a nonce', () => {
+    expect(directive(policy, 'script-src')).not.toContain("'strict-dynamic'");
+  });
+
+  it('still forbids eval in production', () => {
+    expect(policy).not.toContain("'unsafe-eval'");
+  });
+
+  it('keeps every other directive as strict as the nonce policy', () => {
+    expect(directive(policy, 'form-action')).toBe("form-action 'self'");
+    expect(directive(policy, 'frame-ancestors')).toBe("frame-ancestors 'none'");
+    expect(directive(policy, 'object-src')).toBe("object-src 'none'");
+    expect(directive(policy, 'base-uri')).toBe("base-uri 'self'");
+    expect(policy).toContain('upgrade-insecure-requests');
+  });
+
+  it('carries no nonce at all', () => {
+    expect(policy).not.toContain('nonce-');
+  });
+});

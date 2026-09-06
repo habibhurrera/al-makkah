@@ -5,6 +5,9 @@ import { InquiryForm } from '@/components/forms/inquiry-form';
 import { getSiteSettings, whatsappNumber } from '@/server/queries/settings';
 import { BRAND } from '@/lib/brand';
 
+/** Contact details change rarely. */
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: 'Contact',
   description: `Talk to us about buying, selling or renting property in ${BRAND.city}.`,

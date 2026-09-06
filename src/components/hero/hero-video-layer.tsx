@@ -78,9 +78,24 @@ export function HeroVideoLayer({
       muted
       loop
       playsInline
-      preload="metadata"
+      // The film is small enough that fetching it outright beats waiting for
+      // metadata and then stalling; "metadata" left the element idle.
+      preload="auto"
       aria-hidden="true"
+      ref={(element) => {
+        if (!element) return;
+        // The autoplay attribute alone does not reliably start a video that
+        // React inserted after hydration - the element sits at networkState
+        // idle. Asking explicitly does. A browser that genuinely refuses
+        // autoplay rejects here, and the poster simply stays put.
+        void element.play().catch(() => {});
+      }}
+      // Three handlers, not one. On a CDN-served page the video can be ready
+      // before React attaches anything, so `canplay` may already have fired;
+      // `playing` always follows the play() call above and closes that race.
       onCanPlay={() => setPlaying(true)}
+      onLoadedData={() => setPlaying(true)}
+      onPlaying={() => setPlaying(true)}
       className={`absolute inset-0 size-full object-cover transition-opacity duration-700 ${
         playing ? 'opacity-100' : 'opacity-0'
       }`}

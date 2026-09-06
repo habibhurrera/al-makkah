@@ -233,9 +233,9 @@ are stripped before reaching the database. **Covered by tests.**
 public policy at all**, so access is denied by default. The audit log is append-only even
 for admins.
 
-**6. A nonce-based Content-Security-Policy.** `src/proxy.ts` mints a fresh nonce per request
-and Next stamps it onto every script it emits, so an injected `<script>` — inline or remote —
-has no nonce and does not run. `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`
+**6. A Content-Security-Policy, split by path.** `/admin` and `/api` get a fresh nonce per
+request, which Next stamps onto every script it emits, so an injected `<script>` — inline or
+remote — has no nonce and does not run. Public pages get the same policy without the nonce. `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`
 and `form-action 'self'` close the neighbouring holes. Every allowed origin is named; there
 are no wildcards. **Covered by tests.**
 
@@ -243,17 +243,26 @@ Plus: rate limiting and honeypot fields on every public form, login limited to 8
 15 minutes, security headers (`nosniff`, `X-Frame-Options: DENY`, HSTS, Referrer-Policy,
 Permissions-Policy), and the image optimiser locked to the project's own Supabase host.
 
-### Two things the CSP deliberately does not do
+### Why the policy is split
 
-**`style-src` keeps `'unsafe-inline'`.** React writes inline `style` attributes during server
-rendering and a style attribute cannot carry a nonce. A documented exception beats a policy
-that is quietly wrong. Injected CSS is a far weaker primitive than injected script.
+A nonce must be minted per request, and Next can only stamp it on while rendering — so any
+route carrying one renders per request and cannot be cached. Measured on the deployed site,
+applying nonces everywhere cost about **850ms of TTFB on every visit**, because nothing was
+served from the CDN.
 
-**Nonces cost the full route cache.** A page prerendered at build time would carry a nonce
-from a request that never happened, so the browser would refuse to run its own hydration
-scripts. The root layout awaits a connection and every route renders per request. Search
-engines see identical HTML and the queries behind them are indexed and bounded — but this is
-a real trade, made deliberately.
+That is the right trade inside `/admin`, where a hostile script reaches a session and
+privileged actions, and where the pages are dynamic anyway. It is the wrong trade on public
+marketing pages, which are cacheable and where the injection vector does not exist: nothing
+public renders user content as HTML. React escapes every string it prints, and the only
+`dangerouslySetInnerHTML` on the site is a JSON-LD block, which browsers do not execute.
+
+So public pages take `script-src 'self' 'unsafe-inline'` and are statically rendered;
+`/admin` and `/api` keep `'nonce-…' 'strict-dynamic'`. Every other directive is identical in
+both. Both policies are covered by tests.
+
+**`style-src` keeps `'unsafe-inline'` in both.** React writes inline `style` attributes during
+server rendering and a style attribute cannot carry a nonce. A documented exception beats a
+policy that is quietly wrong. Injected CSS is a far weaker primitive than injected script.
 
 ### Rate limiting has two stores
 
@@ -274,14 +283,14 @@ right failure direction for a contact form. `GET /api/health` reports which stor
 npm.cmd test
 ```
 
-37 tests across five files, run with Vitest. They deliberately target the claims this README
+42 tests across five files, run with Vitest. They deliberately target the claims this README
 makes rather than chasing a coverage number:
 
 | File | What it pins down |
 |---|---|
 | `tests/validation.test.ts` | Privileged fields are stripped from public input; honeypot rejects; coordinates bounded to the region; search pagination capped |
 | `tests/storage.test.ts` | A crafted filename cannot escape its folder; every upload key is unique; extensions are sanitised |
-| `tests/csp.test.ts` | Nonce and `strict-dynamic` present; no `unsafe-eval` in production; hosts named not wildcarded; dev and prod policies differ correctly |
+| `tests/csp.test.ts` | Nonce and `strict-dynamic` on the admin policy; no `unsafe-eval` in production; hosts named not wildcarded; the public policy stays strict everywhere except `script-src` |
 | `tests/rate-limit.test.ts` | The budget is exactly the budget; callers counted separately; windows expire |
 | `tests/units.test.ts` | Every unit converts correctly, so filtering and sorting compare like with like |
 
@@ -447,10 +456,22 @@ layer mounts in the browser and fades in once it can play. Three visitors never 
 reduced-motion, Save-Data, and 2G-class connections. Those are read through
 `useSyncExternalStore`, so the server snapshot is simply "no video".
 
-### Rendering the film
+### The film is generated, not filmed
 
-The asset is produced by a **separate Remotion project** at `../remotion`, composition
-`HeroLoop`. Remotion is the authoring step, not a runtime dependency — the site plays a plain
+The shipped hero is **drawn from the dimensioned house design**, not shot: `HeroBuild` in the
+Remotion project projects the real column grid, slabs, cantilever and roof into an axonometric
+view and builds them in sequence. It is original work with no third-party rights attached,
+which is why `public/hero/` ships in the repo.
+
+It is also tiny. Sixteen seconds of flat-shaded polygons encode to **168 kB** at 720p — about
+twenty times smaller than the equivalent live-action clip, which matters on mobile data.
+
+```bash
+npx remotion render HeroBuild out/build.mp4 --muted --crf=30
+npx remotion still  HeroBuild out/build.jpg --frame=360
+```
+
+A `HeroLoop` composition also exists for when a client supplies real footage. Remotion is the authoring step, not a runtime dependency — the site plays a plain
 `<video>` file. Putting a React video runtime on the page to play what `<video>` plays for
 free would be a poor trade.
 
@@ -467,8 +488,9 @@ supplies their own clip and re-renders.
 720p rather than 1080p, and CRF 30 rather than 26: at hero size behind a scrim the two are
 visually indistinguishable, and it halves the bytes on mobile data.
 
-> **The committed placeholder is not licensed footage.** `public/hero/` is gitignored for
-> exactly that reason. Supply a clip the client owns before shipping.
+> **Swapping in real footage.** Drop the clip at `remotion/public/hero-source.mp4`, adjust
+> `trimBefore`, and render `HeroLoop` instead. Only use footage the client owns — watermarks
+> and logo cards are composited into frames and cannot be trimmed out.
 
 ---
 
@@ -544,7 +566,8 @@ rather than leaking the reason.
 | Sub-categories as query params, not routes | `/buy?type=house` and `/buy?type=plot` are one marketplace with a filter — one property engine behind everything |
 | Filtering in Postgres, never in the browser | Indexed columns, bounded page sizes; the browser never receives the listing set |
 | `refNo` and `slug` immutable after creation | The reference is quoted to buyers by phone; changing the slug breaks every shared link and search result |
-| Remotion for authoring, `<video>` for playback | Remotion earns its place trimming, normalising and de-seaming the asset; shipping its player to play a static file would not |
+| Remotion for authoring, `<video>` for playback | Remotion generates the hero from geometry and normalises the output; shipping its player to play a static file would not |
+| CSP nonces on `/admin` only | Nonces force per-request rendering. Worth 850ms on pages holding a session; not worth it on cacheable marketing pages with no HTML injection vector |
 | Thumbnails generated on write, not on read | An on-demand resizer needs a cache, a cache key and an eviction story. Generating once at upload is a single write path and no runtime moving parts |
 | Leaflet over an embedded map iframe | An iframe is a third-party frame reading the visitor's IP on every property page. Leaflet renders locally and only fetches tile images |
 | CSP nonces over experimental hash-based SRI | SRI would have kept the route cache, but it is an experimental flag. That is a liability in code someone else maintains |

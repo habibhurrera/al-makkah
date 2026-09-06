@@ -54,6 +54,5 @@ next-env.d.ts
 # ...but the template itself must be in the repo - the README tells you to copy it.
 !.env.example
 
-# Placeholder hero footage - third-party copyright, local preview only.
-# Replace with licensed footage and remove this rule before shipping.
-/public/hero/
+# public/hero/ is NOT ignored: the hero film is generated from geometry by the
+# Remotion project, so it is original work with no third-party rights attached.

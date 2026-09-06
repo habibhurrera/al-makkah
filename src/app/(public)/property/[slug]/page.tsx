@@ -5,26 +5,34 @@ import { Badge, VerifiedBadge } from '@/components/ui/badge';
 import { Section } from '@/components/ui/layout';
 import { Card, CardBody } from '@/components/ui/card';
 import { Container as Wrap } from '@/components/ui/layout';
-import { getPropertyBySlug } from '@/server/queries/properties';
+import { getPropertyBySlug, getPublishedSlugs } from '@/server/queries/properties';
 import { formatArea, formatPkr, formatRent } from '@/lib/units';
 import { PROPERTY_TYPE_LABEL } from '@/types/property';
 import { getSiteSettings } from '@/server/queries/settings';
 import { PropertyContact } from '@/components/property/property-contact';
 import { PropertyLocation } from '@/components/property/property-location';
 import { siteUrl } from '@/lib/env';
-import { headers } from 'next/headers';
 
 /**
- * Rendered per request, not prerendered.
+ * Prerendered, then revalidated every five minutes.
  *
- * This page used to be generated at build time and revalidated every five
- * minutes. Nonce-based CSP rules that out: prerendered HTML carries a nonce
- * from a request that never happened, so the browser blocks the page's own
- * hydration scripts. The root layout awaits a connection for the whole tree;
- * the note is here because this is the page that lost the most by it.
- *
- * Slugs are still enumerated for the sitemap - see getPublishedSlugs.
+ * Property pages are the ones search engines index and buyers share, so they
+ * are the pages that most want to come from the CDN rather than a cold
+ * function. The CSP for public routes carries no nonce precisely so this is
+ * possible - see src/proxy.ts.
  */
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  try {
+    const slugs = await getPublishedSlugs();
+    return slugs.map(({ slug }) => ({ slug }));
+  } catch {
+    // No database at build time (a preview build without env vars, say).
+    // Pages still render on demand.
+    return [];
+  }
+}
 
 export async function generateMetadata({
   params,
@@ -77,16 +85,10 @@ export default async function PropertyDetailPage({
   params,
 }: PageProps<'/property/[slug]'>) {
   const { slug } = await params;
-  const [property, settings, requestHeaders] = await Promise.all([
+  const [property, settings] = await Promise.all([
     getPropertyBySlug(slug),
     getSiteSettings(),
-    headers(),
   ]);
-
-  // Set by src/proxy.ts. Browsers do not execute application/ld+json, but the
-  // nonce costs nothing and keeps the block valid under a strict script-src
-  // however a given browser chooses to classify it.
-  const nonce = requestHeaders.get('x-nonce') ?? undefined;
 
   // An unpublished listing is indistinguishable from one that never existed.
   if (!property) notFound();
@@ -112,7 +114,6 @@ export default async function PropertyDetailPage({
       {/* Structured data so search engines read this as a real listing. */}
       <script
         type="application/ld+json"
-        nonce={nonce}
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
             '@context': 'https://schema.org',
