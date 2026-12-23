@@ -1,101 +1,103 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   AL-MAKKAH REAL ESTATE — design tokens
+   Design tokens
    --------------------------------------------------------------------------
-   PLACEHOLDER BRANDING. Every value in the "brand" block below is a stand-in
-   chosen to be neutral and professional, NOT an AL-MAKKAH brand decision.
-   When the real logo and colours arrive, only the --brand-* and --font-*
-   values change; every component consumes the semantic tokens beneath them,
-   so nothing else in the codebase needs editing.
+   The palette is Hyderabad's own: indigo and madder from Sindhi ajrak cloth,
+   and the blue-green of Hala tile glaze. It is a default for this market, not
+   a client's brand. When real colours arrive, change the brand, ink and glaze
+   scales; every component consumes the semantic tokens beneath them, so nothing
+   else in the codebase needs editing.
    ========================================================================== */
 
 @theme {
-  /* --- brand scale — PLACEHOLDER, replace on receipt of brand colours ----- */
-  --color-brand-50: #faf7f0;
-  --color-brand-100: #f2ead6;
-  --color-brand-200: #e4d3a8;
-  --color-brand-300: #d4b872;
-  --color-brand-400: #c6a04b;
-  --color-brand-500: #b08933;
-  --color-brand-600: #936d28;
-  --color-brand-700: #745322;
-  --color-brand-800: #5a4121;
-  --color-brand-900: #45331d;
+  /* --- madder: actions and emphasis --------------------------------------- */
+  --color-brand-50: #fbf2f0;
+  --color-brand-100: #f6e0dc;
+  --color-brand-200: #eabfb8;
+  --color-brand-300: #da9488;
+  --color-brand-400: #c65d50;
+  --color-brand-500: #a92f2c;
+  --color-brand-600: #8e2526;
+  --color-brand-700: #721e20;
+  --color-brand-800: #59191b;
+  --color-brand-900: #431517;
 
-  /* --- neutral scale — architectural warm grey ---------------------------- */
-  --color-ink-50: #f7f7f6;
-  --color-ink-100: #eeeeec;
-  --color-ink-200: #dcdcd8;
-  --color-ink-300: #bdbdb7;
-  --color-ink-400: #94948d;
-  --color-ink-500: #75756e;
-  --color-ink-600: #5c5c56;
-  --color-ink-700: #4a4a46;
-  --color-ink-800: #2e2e2b;
-  --color-ink-900: #1a1a18;
-  --color-ink-950: #0e0e0d;
+  /* --- indigo: text, lines and dark surfaces ------------------------------ */
+  --color-ink-50: #f2f5f7;
+  --color-ink-100: #e6eaf0;
+  --color-ink-200: #d3d9e3;
+  --color-ink-300: #b0b9ca;
+  --color-ink-400: #7d88a1;
+  --color-ink-500: #56617c;
+  --color-ink-600: #444e69;
+  --color-ink-700: #333c57;
+  --color-ink-800: #232b47;
+  --color-ink-900: #171e38;
+  --color-ink-950: #0e1329;
+
+  /* --- tile glaze: water, verification ------------------------------------ */
+  --color-glaze-50: #e9f4f4;
+  --color-glaze-100: #cfe6e7;
+  --color-glaze-200: #bfdcdf;
+  --color-glaze-300: #86c0c5;
+  --color-glaze-500: #1f7f85;
+  --color-glaze-700: #155b60;
 
   /* --- status ------------------------------------------------------------- */
-  --color-success-500: #2f7d4f;
-  --color-success-50: #eef7f1;
-  --color-warning-500: #b4781a;
-  --color-warning-50: #fbf3e6;
-  --color-danger-500: #b03a32;
-  --color-danger-50: #fbeeed;
+  --color-success-500: #1b6b52;
+  --color-success-50: #e9f4ef;
+  --color-warning-500: #8a5a0b;
+  --color-warning-50: #fbf3e4;
+  --color-danger-500: #b0281f;
+  --color-danger-50: #fdf0ee;
 
-  /* --- typography — PLACEHOLDER faces ------------------------------------- */
-  --font-sans: var(--font-app-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-app-display), Georgia, "Times New Roman", serif;
-  --font-mono: var(--font-app-mono), ui-monospace, monospace;
+  /* --- typography ---------------------------------------------------------
+     One family at two widths. Display text is Archivo set wide, like painted
+     signboards; body text is the same letterforms at normal width. */
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-app), ui-sans-serif, system-ui, sans-serif;
+  --font-display--font-variation-settings: "wdth" 114, "wght" 640;
 
-  /* Type scale — 1.250 major third, tuned for long property descriptions.
-     Each entry is size / line-height / tracking. */
-  --text-xs: 0.75rem;
+  /* Each entry is size / line-height / tracking. */
+  --text-xs: 0.8125rem;
   --text-xs--line-height: 1.4;
-  --text-sm: 0.875rem;
+  --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5;
-  --text-base: 1rem;
-  --text-base--line-height: 1.65;
-  --text-lg: 1.125rem;
-  --text-lg--line-height: 1.6;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.55;
   --text-xl: 1.375rem;
-  --text-xl--line-height: 1.45;
-  --text-2xl: 1.75rem;
-  --text-2xl--line-height: 1.3;
-  --text-3xl: 2.25rem;
-  --text-3xl--line-height: 1.2;
-  --text-3xl--letter-spacing: -0.01em;
-  --text-4xl: 3rem;
-  --text-4xl--line-height: 1.1;
-  --text-4xl--letter-spacing: -0.02em;
-  --text-5xl: 4rem;
-  --text-5xl--line-height: 1.05;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.6875rem;
+  --text-2xl--line-height: 1.25;
+  --text-2xl--letter-spacing: -0.01em;
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: 1.15;
+  --text-3xl--letter-spacing: -0.02em;
+  --text-4xl: 2.75rem;
+  --text-4xl--line-height: 1.08;
+  --text-4xl--letter-spacing: -0.025em;
+  --text-5xl: 3.75rem;
+  --text-5xl--line-height: 1.02;
   --text-5xl--letter-spacing: -0.03em;
 
-  /* --- shape --------------------------------------------------------------
-     Restrained radii. Property imagery reads as architecture; heavy rounding
-     makes listings look like consumer app cards. */
+  /* --- shape -------------------------------------------------------------- */
   --radius-sm: 2px;
   --radius-md: 4px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
 
-  /* --- elevation ----------------------------------------------------------
-     Low-contrast, large-spread shadows. No coloured glows. */
-  --shadow-card: 0 1px 2px rgb(14 14 13 / 0.04), 0 4px 16px rgb(14 14 13 / 0.06);
-  --shadow-card-hover: 0 2px 4px rgb(14 14 13 / 0.06), 0 12px 32px rgb(14 14 13 / 0.10);
-  --shadow-overlay: 0 8px 40px rgb(14 14 13 / 0.18);
+  /* --- elevation: only for things that float above the page --------------- */
+  --shadow-card: none;
+  --shadow-card-hover: 0 10px 28px rgb(14 19 41 / 0.12);
+  --shadow-overlay: 0 16px 48px rgb(14 19 41 / 0.24);
 
-  /* --- motion -------------------------------------------------------------
-     One easing curve, three durations. Anything longer than 400ms on an
-     interface element is decoration, not feedback. */
+  /* --- motion ------------------------------------------------------------- */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
-  /* --- layout -------------------------------------------------------------
-     Tailwind's default breakpoints, named here so they are reviewable.
-     Filters collapse below md; the property grid steps 1 → 2 → 3 columns. */
   --breakpoint-sm: 40rem;
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
@@ -104,9 +106,7 @@
 }
 
 /* ==========================================================================
-   Semantic tokens — what components actually reference.
-   Components must never use --color-brand-500 directly; they use these.
-   That indirection is what makes a rebrand a one-file change.
+   Semantic tokens - what components actually reference.
    ========================================================================== */
 
 :root {
@@ -117,11 +117,12 @@
 
   --text: var(--color-ink-900);
   --text-muted: var(--color-ink-500);
-  --text-subtle: var(--color-ink-400);
-  --text-inverse: var(--color-ink-50);
+  --text-subtle: #626d87;
+  --text-inverse: #ffffff;
 
   --border: var(--color-ink-200);
-  --border-strong: var(--color-ink-300);
+  /* Form controls: at least 3:1 against the page. */
+  --border-strong: var(--color-ink-400);
 
   --accent: var(--color-brand-500);
   --accent-hover: var(--color-brand-600);
@@ -134,8 +135,8 @@
   --duration-normal: 220ms;
   --duration-slow: 400ms;
 
-  /* Max width of readable prose - property descriptions, about copy. */
-  --measure: 68ch;
+  /* Max width of readable prose. */
+  --measure: 66ch;
 
   color-scheme: light;
 }
@@ -158,14 +159,174 @@
 }
 
 /* ==========================================================================
+   Drawings
+   --------------------------------------------------------------------------
+   Faces in src/lib/drawing are named; these are their colours. Registering
+   them as colours is what lets a whole building fade when a property type is
+   picked in the search box, instead of snapping.
+   ========================================================================== */
+
+@property --r-left { syntax: "<color>"; inherits: true; initial-value: #ead9bd; }
+@property --r-right { syntax: "<color>"; inherits: true; initial-value: #b79f80; }
+@property --r-top { syntax: "<color>"; inherits: true; initial-value: #f6ecd9; }
+@property --r-deck { syntax: "<color>"; inherits: true; initial-value: #e2d0b2; }
+@property --r-leftpale { syntax: "<color>"; inherits: true; initial-value: #f1e9dc; }
+@property --r-rightpale { syntax: "<color>"; inherits: true; initial-value: #c0b3a2; }
+@property --r-toppale { syntax: "<color>"; inherits: true; initial-value: #fbf7ef; }
+@property --r-leftwarm { syntax: "<color>"; inherits: true; initial-value: #dfb894; }
+@property --r-rightwarm { syntax: "<color>"; inherits: true; initial-value: #ab805f; }
+@property --r-topwarm { syntax: "<color>"; inherits: true; initial-value: #efd3b4; }
+
+:root,
+.drawing {
+  --r-left: #ead9bd; --r-right: #b79f80; --r-top: #f6ecd9; --r-deck: #e2d0b2;
+  --r-leftpale: #f1e9dc; --r-rightpale: #c0b3a2; --r-toppale: #fbf7ef;
+  --r-leftwarm: #dfb894; --r-rightwarm: #ab805f; --r-topwarm: #efd3b4;
+  --r-mark: #a92f2c; --r-markdim: #7e2424;
+  --r-leftmark: #c94a3f; --r-rightmark: #8f2a28; --r-topmark: #dc6a5a;
+  --r-glass: #33406f; --r-glassdim: #26305a; --r-shut: #4d7f86; --r-door: #7a3b2c;
+  --r-scoop: #1c2547; --r-hood: #fdf6e8;
+  --r-tank: #2b57a0; --r-tanktop: #4b78c0;
+  --r-lefttrunk: #6d5138; --r-righttrunk: #5c432d; --r-toptrunk: #6d5138;
+  --r-leaf: #6f9a5b; --r-leafdark: #4d7748; --r-lawn: #a8bd84;
+  --r-earth: #dcb98a; --r-glaze: #2f9aa0; --r-glazedark: #1f7278;
+  --r-bank: #a88f70; --r-bankstep: #8b7458; --r-lane: #d5c2a2;
+  --scene: #bfdcdf; --scene-ripple: #9fcacf;
+  --scene-text: var(--color-ink-950); --scene-muted: #2f3a5a; --scene-breeze: #ffffff;
+}
+
+[data-light="dusk"] {
+  --r-left: #f3c9a0; --r-right: #94718a; --r-top: #f7dcc0; --r-deck: #dcb498;
+  --r-leftpale: #f9dcc2; --r-rightpale: #a08297; --r-toppale: #fdeedd;
+  --r-leftwarm: #e9a27c; --r-rightwarm: #85596c; --r-topwarm: #f2c3a0;
+  --r-glass: #ffd98a; --r-glassdim: #3a3560; --r-shut: #4c6b7f;
+  --r-hood: #fdeedd; --r-leaf: #6d8462; --r-leafdark: #4b6251; --r-lawn: #9ba67c;
+  --r-earth: #d29a78; --r-bank: #8d6b76; --r-bankstep: #705466; --r-lane: #c49c8c;
+  --scene: #f1cdb4; --scene-ripple: #e3b196; --scene-muted: #43304a;
+}
+
+[data-light="night"] {
+  --r-left: #5c668f; --r-right: #2f3860; --r-top: #6d779f; --r-deck: #4b557d;
+  --r-leftpale: #6d779f; --r-rightpale: #3a446d; --r-toppale: #8089ae;
+  --r-leftwarm: #675c80; --r-rightwarm: #383459; --r-topwarm: #77698c;
+  --r-mark: #c4524a; --r-markdim: #6d2b38; --r-leftmark: #b34a4a; --r-rightmark: #6d2b38; --r-topmark: #c9665f;
+  --r-glass: #ffd27a; --r-glassdim: #e8a94f; --r-shut: #2b3a5c; --r-door: #3e2a3c;
+  --r-scoop: #11183a; --r-hood: #8089ae; --r-tank: #25407a; --r-tanktop: #36558f;
+  --r-lefttrunk: #2c2b43; --r-righttrunk: #23223a; --r-toptrunk: #2c2b43;
+  --r-leaf: #35575a; --r-leafdark: #24424b; --r-lawn: #3d5a5c;
+  --r-earth: #5d5670; --r-glaze: #2f8b92; --r-glazedark: #1d5d68;
+  --r-bank: #2a3157; --r-bankstep: #20274a; --r-lane: #3d466e;
+  --scene: #141b3d; --scene-ripple: #243060;
+  --scene-text: #ffffff; --scene-muted: #c5cde0; --scene-breeze: #9fb0dd;
+}
+
+.lot {
+  transition:
+    --r-left 320ms, --r-right 320ms, --r-top 320ms, --r-deck 320ms,
+    --r-leftpale 320ms, --r-rightpale 320ms, --r-toppale 320ms,
+    --r-leftwarm 320ms, --r-rightwarm 320ms, --r-topwarm 320ms;
+}
+
+/* The buildings that are not the chosen type step back into one quiet tone. */
+.lot-quiet {
+  --r-left: color-mix(in oklab, var(--scene) 62%, #8d98ab);
+  --r-right: color-mix(in oklab, var(--scene) 40%, #6f7b92);
+  --r-top: color-mix(in oklab, var(--scene) 80%, #a9b4c4);
+  --r-deck: color-mix(in oklab, var(--scene) 70%, #98a4b6);
+  --r-leftpale: var(--r-left); --r-rightpale: var(--r-right); --r-toppale: var(--r-top);
+  --r-leftwarm: var(--r-left); --r-rightwarm: var(--r-right); --r-topwarm: var(--r-top);
+  --r-leftmark: var(--r-left); --r-rightmark: var(--r-right); --r-topmark: var(--r-top);
+  --r-mark: var(--r-right); --r-markdim: var(--r-right);
+  --r-glass: var(--r-right); --r-glassdim: var(--r-right); --r-shut: var(--r-right); --r-door: var(--r-right);
+  --r-scoop: var(--r-right); --r-hood: var(--r-top); --r-tank: var(--r-right); --r-tanktop: var(--r-deck);
+  --r-leaf: var(--r-deck); --r-leafdark: var(--r-right); --r-lawn: var(--r-deck);
+  --r-earth: var(--r-deck); --r-glaze: var(--r-left); --r-glazedark: var(--r-right);
+  --r-lane: color-mix(in oklab, var(--scene) 78%, #8d98ab);
+  --r-bank: var(--r-left); --r-bankstep: var(--r-right);
+}
+
+@keyframes breeze {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  12%, 70% { opacity: 0.85; }
+  100% { stroke-dashoffset: -0.28; opacity: 0; }
+}
+
+.breeze {
+  stroke-dasharray: 0.28 2;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: breeze 9s linear infinite;
+}
+
+/* ==========================================================================
    Base
    ========================================================================== */
+
+html {
+  scroll-padding-top: 6rem;
+}
 
 body {
   background-color: var(--surface);
   color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--color-brand-100);
+  color: var(--color-ink-950);
+}
+
+/* Prices, sizes and counts line up when they sit above one another. */
+.figures {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.select-chevron {
+  appearance: none;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2356617c' stroke-width='1.6'%3E%3Cpath d='M2.5 4.500l3.500 3.500 3.500-3.500'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 0.75rem;
+}
+
+/* Price markers on the results map. */
+.price-pin span {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-md);
+  background: var(--color-ink-900);
+  color: #ffffff;
+  font: 600 0.8125rem/1.2 var(--font-sans);
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.price-pin:hover,
+.price-pin:focus-visible {
+  z-index: 1000 !important;
+}
+
+.price-pin:hover span,
+.price-pin:focus-visible span {
+  background: var(--accent);
+}
+
+.leaflet-container {
+  font: inherit;
+}
+
+.leaflet-container .leaflet-popup-content a {
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 /* Visible, consistent focus for keyboard users on every interactive element. */
@@ -175,8 +336,14 @@ body {
   border-radius: var(--radius-sm);
 }
 
-/* Reduced motion is honoured globally. The 3D hero has its own static
-   fallback in addition to this; see src/components/three/. */
+.on-dark :where(a, button, input, select, textarea, summary):focus-visible {
+  outline-color: #ffffff;
+}
+
+dialog::backdrop {
+  background: rgb(14 19 41 / 0.86);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -186,4 +353,13 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  .breeze {
+    display: none;
+  }
+}
+
+/* The page behind an open dialog stays where it was. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }

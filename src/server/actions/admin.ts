@@ -1,13 +1,17 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { listingChanged } from '@/server/listing-changed';
 import { prisma } from '@/lib/db';
 import { requireAdmin, writeAuditLog } from '@/server/auth';
 import { toSqFt } from '@/lib/units';
 import type { AreaUnit } from '@/generated/prisma';
 import { BRAND } from '@/lib/brand';
+import { SETTINGS_TAG } from '@/server/queries/settings';
+import { listingSlug, withRefNo } from '@/server/services/ref-no';
 
 /**
  * Admin mutations.
@@ -26,26 +30,12 @@ async function actorIp() {
   return (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
 }
 
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 70);
-}
-
-/** Sequential, human-readable reference: AMK-1001, AMK-1002, ... */
-async function nextRefNo(): Promise<string> {
-  const count = await prisma.property.count();
-  return `AMK-${1000 + count + 1}`;
-}
-
 // ---------------------------------------------------------------- submissions
 
 const approveSchema = z.object({
   submissionId: z.cuid(),
-  title: z.string().trim().min(5, 'Give the listing a title').max(140),
-  description: z.string().trim().min(20, 'Write a description').max(6000),
+  title: z.string().trim().min(5, 'Give the listing a title of at least 5 characters.').max(140),
+  description: z.string().trim().min(20, 'Write a description of at least 20 characters.').max(6000),
   price: z.coerce.number().positive('Enter a price'),
   areaId: z.cuid('Choose an area'),
 });
@@ -98,15 +88,13 @@ export async function approveSubmission(
     return { ok: false, message: 'The submission has no usable size. Edit it first.' };
   }
 
-  const refNo = await nextRefNo();
-  const slug = `${slugify(parsed.data.title)}-${refNo.toLowerCase()}`;
   const ip = await actorIp();
 
-  await prisma.$transaction(async (tx) => {
+  const propertyId = await withRefNo((ref) => prisma.$transaction(async (tx) => {
     const property = await tx.property.create({
       data: {
-        refNo,
-        slug,
+        refNo: ref,
+        slug: listingSlug(parsed.data.title, ref),
         title: parsed.data.title,
         description: parsed.data.description,
         purpose: submission.purpose,
@@ -148,14 +136,14 @@ export async function approveSubmission(
         ipAddress: ip,
       },
     });
-  });
+
+    return property.id;
+  }));
 
   revalidatePath('/admin/submissions');
   revalidatePath('/admin/properties');
-  return {
-    ok: true,
-    message: `Created draft listing ${refNo}. Publish it from Properties when ready.`,
-  };
+  // Choosing which of the seller's photos to publish is always the next job.
+  redirect(`/admin/properties/${propertyId}/media?created=1`);
 }
 
 const rejectSchema = z.object({
@@ -261,10 +249,7 @@ export async function setPropertyStatus(
   });
 
   revalidatePath('/admin/properties');
-  revalidatePath('/buy');
-  revalidatePath('/rent');
-  revalidatePath('/');
-  revalidatePath(`/property/${before.slug}`);
+  listingChanged(before.slug);
 
   return { ok: true, message: `Listing is now ${parsed.data.status.toLowerCase()}.` };
 }
@@ -394,9 +379,7 @@ export async function saveVerification(
   });
 
   revalidatePath('/admin/properties');
-  revalidatePath(`/property/${property.slug}`);
-  revalidatePath('/buy');
-  revalidatePath('/rent');
+  listingChanged(property.slug);
 
   return {
     ok: true,
@@ -439,6 +422,7 @@ const settingsSchema = z.object({
   phone: z.string().trim().max(40).optional(),
   whatsapp: z.string().trim().max(40).optional(),
   email: z.string().trim().max(120).optional(),
+  businessHours: z.string().trim().max(120).optional(),
 });
 
 export async function saveSettings(
@@ -465,6 +449,7 @@ export async function saveSettings(
     ipAddress: await actorIp(),
   });
 
+  updateTag(SETTINGS_TAG);
   revalidatePath('/', 'layout');
   return { ok: true, message: 'Contact details saved.' };
 }

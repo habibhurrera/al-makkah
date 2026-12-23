@@ -25,6 +25,7 @@ export default async function AdminSettingsPage() {
               phone: settings?.phone ?? '',
               whatsapp: settings?.whatsapp ?? '',
               email: settings?.email ?? '',
+              businessHours: settings?.businessHours ?? '',
             }}
           />
         </CardBody>

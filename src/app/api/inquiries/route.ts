@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
-import { contactInquirySchema } from '@/lib/validation/public';
+import { contactInquirySchema, viewingRequestSchema } from '@/lib/validation/public';
 import { clientIp, rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { notifyNewLead } from '@/server/services/notify';
 
@@ -29,7 +29,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Invalid request.' }, { status: 400 });
   }
 
-  const parsed = contactInquirySchema.safeParse(payload);
+  const isViewing = (payload as { kind?: unknown } | null)?.kind === 'VIEWING';
+  const parsed = isViewing
+    ? viewingRequestSchema.safeParse(payload)
+    : contactInquirySchema.safeParse(payload);
 
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -51,6 +54,15 @@ export async function POST(request: NextRequest) {
   // The honeypot is validated then dropped; it is never stored.
   const { website, propertyId, ...data } = parsed.data;
   void website;
+  const preferredVisitAt = 'preferredVisitAt' in data ? data.preferredVisitAt : undefined;
+
+  const lead = {
+    kind: data.kind,
+    name: data.name,
+    phone: data.phone,
+    email: data.email,
+    message: data.message,
+  };
 
   try {
     // A referenced property must exist and be published, otherwise the link is
@@ -68,11 +80,8 @@ export async function POST(request: NextRequest) {
 
     await prisma.inquiry.create({
       data: {
-        kind: data.kind,
-        name: data.name,
-        phone: data.phone,
-        email: data.email,
-        message: data.message,
+        ...lead,
+        preferredVisitAt,
         propertyId: linkedPropertyId,
         sourcePath: request.headers.get('referer')?.slice(0, 500),
       },
@@ -81,20 +90,28 @@ export async function POST(request: NextRequest) {
     // The lead is stored. Notification is a convenience on top and cannot
     // fail the request - notifyNewLead swallows its own errors and returns
     // 'skipped' when no provider is configured.
-    await notifyNewLead({
-      kind: data.kind,
-      name: data.name,
-      phone: data.phone,
-      email: data.email,
-      message: data.message,
-      propertyRef: linkedPropertyRef,
-    });
+    await notifyNewLead({ ...lead, propertyRef: linkedPropertyRef });
 
     return NextResponse.json({ ok: true }, { status: 201 });
-  } catch {
+  } catch (error) {
+    console.error('[enquiry] could not save', error);
+
+    // The database is down, but a person is waiting. If email is configured
+    // the lead still reaches the agency, and only then do we say it did.
+    const delivered = await notifyNewLead({
+      ...lead,
+      message: [lead.message, 'NOT SAVED: the database was unavailable. This email is the only copy.']
+        .filter(Boolean)
+        .join('\n\n'),
+    });
+    if (delivered === 'sent') return NextResponse.json({ ok: true }, { status: 201 });
+
     return NextResponse.json(
-      { message: 'Could not save your enquiry. Please try again.' },
-      { status: 500 },
+      {
+        message:
+          'We could not send your message just now. Nothing you typed is lost, so please try again in a few minutes.',
+      },
+      { status: 503 },
     );
   }
 }

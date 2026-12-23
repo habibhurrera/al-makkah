@@ -15,7 +15,6 @@ export function Card({
     <div
       className={cn(
         'bg-surface-raised border border-border rounded-lg overflow-hidden',
-        'shadow-card',
         interactive &&
           'transition-shadow duration-200 ease-standard hover:shadow-card-hover',
         className,

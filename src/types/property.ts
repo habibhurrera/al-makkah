@@ -21,11 +21,16 @@ export type PropertyCardData = {
   areaValue: number;
   areaUnit: AreaUnit;
   areaName: string;
+  areaSlug: string;
   bedrooms: number | null;
   bathrooms: number | null;
+  floors: number | null;
+  facing: string | null;
   isVerified: boolean;
   isFeatured: boolean;
   hasVideo: boolean;
+  /** One of the demonstration listings from `npm run db:demo`. Always labelled. */
+  isSample: boolean;
   /** Public storage URL of the full-size cover image, or null while no image has been uploaded. */
   imageUrl: string | null;
   /**

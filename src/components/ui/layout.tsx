@@ -10,7 +10,7 @@ export function Container({
   children: ReactNode;
 }) {
   return (
-    <div className={cn('mx-auto w-full max-w-[80rem] px-5 md:px-8', className)}>
+    <div className={cn('mx-auto w-full max-w-[84rem] px-5 md:px-8', className)}>
       {children}
     </div>
   );
@@ -29,9 +29,9 @@ export function Section({
   return (
     <section
       className={cn(
-        'py-16 md:py-24',
+        'py-14 md:py-24',
         tone === 'sunken' && 'bg-surface-sunken',
-        tone === 'inverse' && 'bg-surface-inverse text-text-inverse',
+        tone === 'inverse' && 'on-dark bg-surface-inverse text-text-inverse',
         className,
       )}
     >
@@ -41,24 +41,20 @@ export function Section({
 }
 
 export function SectionHeading({
-  eyebrow,
   title,
   description,
+  as: Heading = 'h2',
   className,
 }: {
-  eyebrow?: string;
   title: string;
   description?: string;
+  /** The page's own title is an h1; everything after it is an h2. */
+  as?: 'h1' | 'h2';
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-col gap-3 max-w-[52ch]', className)}>
-      {eyebrow && (
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-text-muted">
-          {eyebrow}
-        </p>
-      )}
-      <h2 className="font-display text-3xl md:text-4xl text-balance">{title}</h2>
+    <div className={cn('flex flex-col gap-3 max-w-[56ch]', className)}>
+      <Heading className="font-display text-3xl md:text-4xl text-balance">{title}</Heading>
       {description && (
         <p className="text-text-muted text-lg text-pretty">{description}</p>
       )}

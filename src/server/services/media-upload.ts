@@ -35,18 +35,50 @@ export async function storeMediaFile({
   kind: 'IMAGE' | 'VIDEO';
   bytes: ArrayBuffer;
 }): Promise<StoredMediaFile | null> {
-  const supabase = createSupabaseAdminClient();
   const body = Buffer.from(bytes);
   const storagePath = mediaObjectPath(propertyId, fileName);
 
-  const { error } = await supabase.storage
-    .from(BUCKET.media)
+  const { error } = await createSupabaseAdminClient()
+    .storage.from(BUCKET.media)
     .upload(storagePath, body, { contentType: mimeType, upsert: false });
 
   // The original is the file that matters. If it did not land, there is
   // nothing to attach to the listing and the caller records a failure.
   if (error) return null;
 
+  return describe({ propertyId, storagePath, mimeType, kind, body });
+}
+
+/**
+ * The same result for a file the browser uploaded directly: fetch it back,
+ * confirm it is there, and make its thumbnail. Null when it never arrived.
+ */
+export async function describeStoredFile(file: {
+  propertyId: string;
+  storagePath: string;
+  mimeType: string;
+  kind: 'IMAGE' | 'VIDEO';
+}): Promise<StoredMediaFile | null> {
+  const { data, error } = await createSupabaseAdminClient()
+    .storage.from(BUCKET.media)
+    .download(file.storagePath);
+  if (error || !data) return null;
+  return describe({ ...file, body: Buffer.from(await data.arrayBuffer()) });
+}
+
+async function describe({
+  propertyId,
+  storagePath,
+  mimeType,
+  kind,
+  body,
+}: {
+  propertyId: string;
+  storagePath: string;
+  mimeType: string;
+  kind: 'IMAGE' | 'VIDEO';
+  body: Buffer;
+}): Promise<StoredMediaFile> {
   let thumbnailPath: string | null = null;
   let width: number | null = null;
   let height: number | null = null;
@@ -59,8 +91,8 @@ export async function storeMediaFile({
       height = thumbnail.sourceHeight;
 
       const target = thumbnailObjectPath(propertyId);
-      const { error: thumbError } = await supabase.storage
-        .from(BUCKET.media)
+      const { error } = await createSupabaseAdminClient()
+        .storage.from(BUCKET.media)
         .upload(target, thumbnail.body, {
           contentType: thumbnail.contentType,
           // Derived files are safe to overwrite; the name is a fresh uuid anyway.
@@ -71,19 +103,11 @@ export async function storeMediaFile({
       // A failed thumbnail is a slower card, not a failed upload. The gallery
       // falls back to the original, and `npm run media:thumbnails` can fill
       // the gap later without re-uploading anything.
-      if (!thumbError) thumbnailPath = target;
+      if (!error) thumbnailPath = target;
     }
   }
 
-  return {
-    storagePath,
-    thumbnailPath,
-    width,
-    height,
-    byteSize: body.byteLength,
-    mimeType,
-    kind,
-  };
+  return { storagePath, thumbnailPath, width, height, byteSize: body.byteLength, mimeType, kind };
 }
 
 /**

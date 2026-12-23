@@ -1,17 +1,11 @@
 # Deploying AL-MAKKAH to Vercel
 
-The app is Vercel-ready today: it builds clean and every page is currently
-static, so it deploys with or without a database. Database-backed pages arrive
-in later phases and need the environment variables below.
+The build needs no database. It succeeds, and the public site stays readable, even while
+Supabase is unreachable.
 
 ## One-time setup
 
-1. **Push the repository to GitHub.** Vercel deploys from a git remote. The repo
-   is initialised locally but has no remote yet.
-
-   ```bash
-   gh repo create al-makkah --private --source=. --push
-   ```
+1. **Push the repository to GitHub.** Vercel deploys from a git remote.
 
 2. **Import the repo at vercel.com/new.** Framework preset is detected as
    Next.js. Leave build and output settings at their defaults — `postinstall`
@@ -44,6 +38,14 @@ npm run db:deploy
 
 Applying schema changes during a build risks a half-migrated database if the
 build fails partway.
+
+## After deploying
+
+- `GET /api/health` should answer 200. 503 means the database cannot be reached: if the Supabase
+  project is paused, open it in the dashboard and press Restore.
+- `vercel.json` calls that address once a day, which also keeps a free project awake.
+- Send one property through `/sell` with a photo. Uploads go from the browser to Supabase, so
+  this is the only check that covers the storage settings.
 
 ## Preview vs production
 

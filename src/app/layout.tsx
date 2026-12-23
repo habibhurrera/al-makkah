@@ -1,46 +1,43 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
+import { siteUrl } from "@/lib/env";
 
 /**
- * PLACEHOLDER TYPEFACES. Not a brand decision — these are stand-ins until the
- * client’s real brand fonts are supplied. Swapping them means changing this
- * file only: every component reads --font-sans / --font-display from tokens.
+ * One variable family, used at two widths (see --font-display in globals.css).
+ * A client's own typeface replaces it here and nowhere else.
  */
-const appSans = Geist({
-  variable: "--font-app-sans",
+const app = Archivo({
+  variable: "--font-app",
   subsets: ["latin"],
+  axes: ["wdth"],
   display: "swap",
 });
 
-const appDisplay = Playfair_Display({
-  variable: "--font-app-display",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const appMono = Geist_Mono({
-  variable: "--font-app-mono",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-// Identity comes from src/lib/brand.ts — one file per client.
+// Identity comes from src/lib/brand.ts.
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: `${BRAND.name} ${BRAND.descriptor}`,
-    template: `%s | ${BRAND.name} ${BRAND.descriptor}`,
+    default: `${BRAND.name} ${BRAND.descriptor}, ${BRAND.city}`,
+    template: `%s | ${BRAND.name}`,
   },
   description: BRAND.tagline,
+  openGraph: {
+    siteName: `${BRAND.name} ${BRAND.descriptor}`,
+    locale: "en_PK",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${appSans.variable} ${appDisplay.variable} ${appMono.variable} h-full antialiased`}
-    >
+    <html lang="en" className={`${app.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

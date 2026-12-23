@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { siteUrl } from '@/lib/env';
-import { getPublishedSlugs } from '@/server/queries/properties';
+import { AREAS } from '@/lib/hyderabad-areas';
+import { isSampleRef } from '@/lib/samples';
+import { getAreaCounts, getPublishedSlugs } from '@/server/queries/properties';
 
 export const revalidate = 3600;
 
@@ -15,10 +17,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     // Published listings only - the query cannot return anything else.
-    const properties = await getPublishedSlugs();
+    const [properties, areas] = await Promise.all([getPublishedSlugs(), getAreaCounts()]);
     return [
       ...staticPages,
-      ...properties.map((property) => ({
+      // Only areas that have something in them; the empty ones are noindex.
+      ...Object.keys(areas).filter((slug) => AREAS.some((area) => area.slug === slug)).map((slug) => ({
+        url: `${siteUrl}/area/${slug}`,
+        changeFrequency: 'daily' as const,
+        priority: 0.6,
+      })),
+      ...properties.filter((property) => !isSampleRef(property.refNo)).map((property) => ({
         url: `${siteUrl}/property/${property.slug}`,
         lastModified: property.updatedAt,
         changeFrequency: 'weekly' as const,

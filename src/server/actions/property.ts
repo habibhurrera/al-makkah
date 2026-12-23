@@ -3,10 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import { listingChanged } from '@/server/listing-changed';
 import { prisma } from '@/lib/db';
 import { requireAdmin } from '@/server/auth';
 import { propertyCreateSchema, propertyEditSchema } from '@/lib/validation/admin';
 import { toSqFt } from '@/lib/units';
+import { listingSlug, withRefNo } from '@/server/services/ref-no';
 import type { ActionResult } from '@/server/actions/admin';
 
 /**
@@ -145,10 +147,7 @@ export async function updateProperty(
 
   revalidatePath('/admin/properties');
   revalidatePath(`/admin/properties/${data.propertyId}/edit`);
-  revalidatePath(`/property/${before.slug}`);
-  revalidatePath('/buy');
-  revalidatePath('/rent');
-  revalidatePath('/');
+  listingChanged(before.slug);
 
   return { ok: true, message: 'Listing updated.' };
 }
@@ -190,23 +189,15 @@ export async function createProperty(
   });
   if (!area) return { ok: false, message: 'That area is not available.' };
 
-  const count = await prisma.property.count();
-  const refNo = `AMK-${1000 + count + 1}`;
-  const slug = `${data.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 70)}-${refNo.toLowerCase()}`;
-
   const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
 
   let propertyId: string;
   try {
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await withRefNo((refNo) => prisma.$transaction(async (tx) => {
       const property = await tx.property.create({
         data: {
           refNo,
-          slug,
+          slug: listingSlug(data.title, refNo),
           title: data.title,
           description: data.description,
           purpose: data.purpose,
@@ -258,7 +249,7 @@ export async function createProperty(
       });
 
       return property;
-    });
+    }));
     propertyId = created.id;
   } catch {
     return { ok: false, message: 'Could not create the listing. Please try again.' };

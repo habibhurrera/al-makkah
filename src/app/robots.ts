@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
       // The admin area and API are not content. Excluding them keeps them out
       // of search results - it is not a security measure, since the real
       // protection is server-side authorization.
-      disallow: ['/admin', '/admin/', '/api/', '/styleguide'],
+      disallow: ['/admin', '/admin/', '/api/', '/styleguide', '/shortlist'],
     },
     sitemap: `${siteUrl}/sitemap.xml`,
   };

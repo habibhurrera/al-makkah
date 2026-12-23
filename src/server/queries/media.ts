@@ -27,6 +27,25 @@ function looksLikeVideo(path: string): boolean {
   return ['mp4', 'mov', 'webm', 'quicktime'].includes(extension);
 }
 
+/** Signed links for uploads in the private submissions bucket. Admin only. */
+export async function signSubmissionMedia(paths: string[]): Promise<SignedMedia[]> {
+  await requireAdmin();
+  if (paths.length === 0) return [];
+
+  const { data, error } = await createSupabaseAdminClient()
+    .storage.from(BUCKET.submissions)
+    .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
+
+  const urls = new Map(
+    error || !data ? [] : data.map((item) => [item.path, item.signedUrl ?? null]),
+  );
+  return paths.map((path) => ({
+    path,
+    url: urls.get(path) ?? null,
+    isVideo: looksLikeVideo(path),
+  }));
+}
+
 /** Signed links for one submission's uploads. Admin only. */
 export async function getSubmissionMedia(
   submissionId: string,
@@ -37,27 +56,7 @@ export async function getSubmissionMedia(
     where: { id: submissionId },
     select: { mediaPaths: true },
   });
-
-  if (!submission || submission.mediaPaths.length === 0) return [];
-
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase.storage
-    .from(BUCKET.submissions)
-    .createSignedUrls(submission.mediaPaths, SIGNED_URL_TTL_SECONDS);
-
-  if (error || !data) {
-    return submission.mediaPaths.map((path) => ({
-      path,
-      url: null,
-      isVideo: looksLikeVideo(path),
-    }));
-  }
-
-  return data.map((item) => ({
-    path: item.path ?? '',
-    url: item.signedUrl ?? null,
-    isVideo: looksLikeVideo(item.path ?? ''),
-  }));
+  return signSubmissionMedia(submission?.mediaPaths ?? []);
 }
 
 /** Everything an admin needs to manage one listing's gallery. */

@@ -14,13 +14,11 @@ export function Skeleton({ className }: { className?: string }) {
 /** A property card's loading shape — used by every listing grid. */
 export function PropertyCardSkeleton() {
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
-      <Skeleton className="aspect-[4/3] rounded-none" />
-      <div className="p-5 flex flex-col gap-3">
-        <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-4 w-full" />
-      </div>
+    <div className="flex flex-col gap-3">
+      <Skeleton className="aspect-[4/3] rounded-lg" />
+      <Skeleton className="h-7 w-1/2" />
+      <Skeleton className="h-4 w-3/4" />
+      <Skeleton className="h-4 w-1/3" />
     </div>
   );
 }
@@ -37,7 +35,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center text-center gap-3 py-16 px-6">
-      <h3 className="font-display text-xl text-text">{title}</h3>
+      <h2 className="font-display text-2xl text-text">{title}</h2>
       {description && (
         <p className="text-text-muted max-w-[46ch]">{description}</p>
       )}
@@ -61,7 +59,7 @@ export function ErrorState({
       role="alert"
       className="flex flex-col items-center text-center gap-3 py-16 px-6"
     >
-      <h3 className="font-display text-xl text-danger-500">{title}</h3>
+      <h2 className="font-display text-2xl">{title}</h2>
       {description && (
         <p className="text-text-muted max-w-[46ch]">{description}</p>
       )}

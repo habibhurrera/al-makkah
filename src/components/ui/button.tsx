@@ -6,7 +6,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'inverse';
 type Size = 'sm' | 'md' | 'lg';
 
 const base =
-  'inline-flex items-center justify-center gap-2 font-medium rounded-md ' +
+  'inline-flex items-center justify-center gap-2 font-semibold rounded-md text-center ' +
   'transition-colors duration-150 ease-standard ' +
   'disabled:opacity-50 disabled:pointer-events-none ' +
   'aria-busy:opacity-70 aria-busy:pointer-events-none';
@@ -14,17 +14,16 @@ const base =
 const variants: Record<Variant, string> = {
   primary: 'bg-accent text-accent-text hover:bg-accent-hover',
   secondary:
-    'bg-surface text-text border border-border-strong hover:bg-surface-sunken',
+    'bg-surface text-text border border-border-strong hover:border-ink-800 hover:bg-surface-sunken',
   ghost: 'text-text hover:bg-surface-sunken',
-  // For use over the 3D hero and other dark imagery.
-  inverse:
-    'bg-surface text-text hover:bg-ink-100 border border-transparent',
+  // For dark surfaces.
+  inverse: 'bg-surface text-text hover:bg-ink-100',
 };
 
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3 text-sm',
+  sm: 'h-10 px-3.5 text-sm',
   md: 'h-11 px-5 text-sm',
-  lg: 'h-13 px-7 text-base',
+  lg: 'h-13 px-6 text-base',
 };
 
 type CommonProps = {

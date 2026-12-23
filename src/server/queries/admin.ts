@@ -108,6 +108,17 @@ export async function listAdminProperties(status?: string) {
       isFeatured: true,
       publishedAt: true,
       areaRelation: { select: { name: true } },
+      verification: {
+        select: {
+          ownershipChecked: true,
+          locationChecked: true,
+          priceConfirmed: true,
+          documentsChecked: true,
+          mediaChecked: true,
+          siteVisited: true,
+          notes: true,
+        },
+      },
       _count: { select: { media: true, inquiries: true } },
     },
   });

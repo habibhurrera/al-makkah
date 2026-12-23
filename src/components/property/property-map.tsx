@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Circle, CircleMarker, MapContainer, TileLayer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import { TILE_ATTRIBUTION, TILE_URL } from '@/lib/map-tiles';
 
 /**
  * The map itself. Never imported directly by a server component - it reaches
@@ -11,18 +12,6 @@ import 'leaflet/dist/leaflet.css';
  * Leaflet touches `window` at module scope, and its layout is measured from a
  * real DOM node, so there is nothing useful to render on the server.
  */
-
-/**
- * Tile provider. This is the one line to change when swapping map suppliers.
- *
- * OpenStreetMap's public tile servers are free and need no key, but their
- * usage policy is written for modest traffic. A busy deployment should move to
- * a provider with an SLA (MapTiler, Stadia, Mapbox) and add that host to the
- * img-src directive in src/lib/security/csp.ts.
- */
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 /** Close enough to read the street, wide enough to keep the neighbourhood. */
 const ZOOM = 16;
@@ -36,8 +25,8 @@ const ZOOM = 16;
  */
 const APPROXIMATE_RADIUS_M = 70;
 
-/** Fallback if the token cannot be read - the placeholder brand gold. */
-const FALLBACK_ACCENT = '#b08640';
+/** Fallback if the token cannot be read - the default madder. */
+const FALLBACK_ACCENT = '#a92f2c';
 
 export default function PropertyMap({
   latitude,
@@ -67,7 +56,7 @@ export default function PropertyMap({
       // Scrolling the page must not zoom the map out from under the reader.
       // The +/- control and ctrl+scroll still work.
       scrollWheelZoom={false}
-      className="h-[22rem] w-full rounded-lg"
+      className="isolate h-[22rem] w-full rounded-lg"
     >
       <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} />
       <Circle

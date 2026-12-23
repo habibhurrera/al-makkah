@@ -11,7 +11,7 @@ const control =
   'placeholder:text-text-subtle transition-colors duration-150 ease-standard ' +
   'disabled:bg-surface-sunken disabled:text-text-subtle';
 
-const controlValid = 'border-border-strong hover:border-ink-400';
+const controlValid = 'border-border-strong hover:border-ink-700';
 const controlInvalid = 'border-danger-500';
 
 /**
@@ -96,7 +96,7 @@ export function Select({
 }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
   return (
     <select
-      className={cn(control, 'h-11', invalid ? controlInvalid : controlValid, className)}
+      className={cn(control, 'h-11 pr-9 select-chevron', invalid ? controlInvalid : controlValid, className)}
       {...props}
     />
   );

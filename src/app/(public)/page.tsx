@@ -1,275 +1,162 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
-import { Card, CardBody } from '@/components/ui/card';
 import { Container, Section, SectionHeading } from '@/components/ui/layout';
+import { VerifiedMark } from '@/components/ui/badge';
 import { PropertyCard } from '@/components/property/property-card';
+import { ListingDrawing } from '@/components/property/listing-drawing';
+import { CityMap } from '@/components/home/city-map';
+import { PlotSizes } from '@/components/home/plot-sizes';
 import { Hero } from '@/components/hero/hero';
-import { HYDERABAD_AREA_GROUPS } from '@/lib/hyderabad-areas';
-import {
-  BUYER_STEPS,
-  SELLER_STEPS,
-  TESTIMONIALS,
-  WHY_US,
-} from '@/lib/placeholder-content';
-import { getFeaturedProperties } from '@/server/queries/properties';
-import { EmptyState } from '@/components/ui/states';
-
-/**
- * Homepage.
- *
- * The hero is a static placeholder for the scroll-driven 3D construction
- * sequence built in a later phase. All copy comes from lib/placeholder-content
- * and is marked as placeholder on the page itself.
- */
-
-const CATEGORIES = [
-  {
-    label: 'Buy',
-    href: '/buy',
-    description: 'Houses and plots for sale across Hyderabad.',
-    detail: 'Houses · Plots',
-  },
-  {
-    label: 'Sell',
-    href: '/sell',
-    description: 'List your property with us and reach real buyers.',
-    detail: 'Houses · Plots',
-  },
-  {
-    label: 'Rent',
-    href: '/rent',
-    description: 'Homes to rent, from flats and portions to full bungalows.',
-    detail: 'Houses · Bungalows · Flats · Portions',
-  },
-] as const;
-
-function PlaceholderNote({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="text-sm text-text-subtle border-l-2 border-border pl-4">
-      {children}
-    </p>
-  );
-}
-
-function Steps({
-  items,
-}: {
-  items: readonly { step: string; body: string }[];
-}) {
-  return (
-    <ol className="flex flex-col gap-5">
-      {items.map((item, index) => (
-        <li key={item.step} className="flex gap-4">
-          <span
-            aria-hidden="true"
-            className="shrink-0 size-8 grid place-items-center rounded-sm border border-border text-sm text-text-muted"
-          >
-            {index + 1}
-          </span>
-          <span className="flex flex-col gap-0.5 pt-1">
-            <span className="font-medium">{item.step}</span>
-            <span className="text-sm text-text-muted">{item.body}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
+import { BRAND } from '@/lib/brand';
+import { siteUrl } from '@/lib/env';
+import { attempt } from '@/server/attempt';
+import { getAreaCounts, getFeaturedProperties } from '@/server/queries/properties';
 
 export const revalidate = 300;
 
-/** Featured listings must never take the homepage down if the database is slow. */
-async function loadFeatured() {
-  try {
-    return await getFeaturedProperties(3);
-  } catch {
-    return [];
-  }
-}
+export const metadata: Metadata = { alternates: { canonical: siteUrl } };
+
+/** In the order an admin works through them. The first three are compulsory. */
+const REQUIRED_CHECKS = [
+  ['Ownership', 'We see papers showing the person selling is the owner.'],
+  ['Location', 'We confirm the property is where the listing says it is.'],
+  ['Price', 'We confirm the asking price with the owner.'],
+];
+
+const EXTRA_CHECKS = ['supporting documents', 'photos and video', 'a visit in person'];
+
+const SELL_STEPS = [
+  ['Send the details', 'Type, area, size, price and photos. You can do it all from your phone.'],
+  ['We review it', 'We go through the listing and contact you if anything is missing.'],
+  ['It goes live', 'Nothing appears on the site until we have reviewed it.'],
+  ['Buyers contact us', 'Enquiries come to our office and we pass them on to you.'],
+];
 
 export default async function HomePage() {
-  const featured = await loadFeatured();
+  const [latest, counts] = await Promise.all([
+    attempt('homepage listings', () => getFeaturedProperties(6)),
+    attempt('homepage area counts', getAreaCounts),
+  ]);
+  const listings = latest.ok ? latest.data : [];
 
   return (
     <main>
       <Hero />
 
-      {/* ----------------------------------------------------------- categories */}
-      <Section tone="sunken">
-        <Container className="flex flex-col gap-10">
-          <SectionHeading
-            eyebrow="What are you looking for"
-            title="One property engine, three ways in"
-            description="Whether you are buying, selling or renting, it is the same verified listing database behind it."
-          />
-          <div className="grid gap-5 md:grid-cols-3">
-            {CATEGORIES.map((category) => (
-              <Link key={category.href} href={category.href} className="group">
-                <Card interactive className="h-full">
-                  <CardBody className="flex flex-col gap-3 h-full">
-                    <span className="text-xs uppercase tracking-[0.16em] text-text-muted">
-                      {category.detail}
-                    </span>
-                    <span className="font-display text-3xl">{category.label}</span>
-                    <span className="text-text-muted">{category.description}</span>
-                    <span className="mt-auto pt-4 text-sm font-medium text-accent">
-                      Continue →
-                    </span>
-                  </CardBody>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </Container>
-      </Section>
-
-      {/* ---------------------------------------------------- featured listings */}
       <Section>
         <Container className="flex flex-col gap-10">
           <div className="flex flex-wrap items-end justify-between gap-5">
-            <SectionHeading
-              eyebrow="Featured"
-              title="Featured properties"
-              description="Verified listings, hand-picked."
-            />
-            <ButtonLink href="/buy" variant="secondary">
-              View all properties
-            </ButtonLink>
+            <SectionHeading title="Latest properties" />
+            {listings.length > 0 && (
+              <div className="flex gap-6 font-semibold text-accent">
+                <Link href="/buy" className="underline underline-offset-4">
+                  All for sale
+                </Link>
+                <Link href="/rent" className="underline underline-offset-4">
+                  All to rent
+                </Link>
+              </div>
+            )}
           </div>
-          {featured.length > 0 ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {featured.map((property) => (
+          {listings.length > 0 ? (
+            <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {listings.map((property) => (
                 <PropertyCard key={property.id} property={property} />
               ))}
             </div>
           ) : (
-            <EmptyState
-              title="No properties published yet"
-              description="The first listings will appear here. If you have a property to sell or rent out, you can submit it now."
-              action={
-                <ButtonLink href="/sell" variant="secondary">
-                  Submit your property
-                </ButtonLink>
-              }
-            />
+            <div className="grid items-center gap-8 rounded-lg bg-surface-sunken md:grid-cols-[20rem_1fr]">
+              <div className="aspect-[4/3] overflow-hidden rounded-lg">
+                <ListingDrawing type="HOUSE" floors={2} refNo="empty" />
+              </div>
+              <div className="flex flex-col items-start gap-4 p-6 md:p-8 md:pl-0">
+                <p className="max-w-[46ch] text-lg">
+                  {latest.ok
+                    ? 'New listings are on their way. Tell us what you are looking for and we will get back to you.'
+                    : 'Listings are not loading just now. Tell us what you are looking for and we will get back to you.'}
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <ButtonLink href="/contact">Tell us what you need</ButtonLink>
+                  <ButtonLink href="/sell" variant="secondary">
+                    List your property
+                  </ButtonLink>
+                </div>
+              </div>
+            </div>
           )}
         </Container>
       </Section>
 
-      {/* ------------------------------------------------------------- why us */}
       <Section tone="sunken">
         <Container className="flex flex-col gap-10">
           <SectionHeading
-            eyebrow="Why us"
-            title="What you get from working with us"
+            title="Where in Hyderabad?"
+            description="Pick a spot on the map to see what is listed there."
           />
-          <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            {WHY_US.map((reason) => (
-              <div key={reason.title} className="flex flex-col gap-2">
-                <h3 className="font-display text-xl">{reason.title}</h3>
-                <p className="text-text-muted text-sm">{reason.body}</p>
-              </div>
-            ))}
-          </div>
+          <CityMap counts={counts.ok ? counts.data : null} />
         </Container>
       </Section>
 
-      {/* ------------------------------------------------------- how it works */}
       <Section>
-        <Container className="flex flex-col gap-10">
-          <SectionHeading eyebrow="How it works" title="From first search to final signature" />
-          <div className="grid gap-10 md:grid-cols-2 md:gap-16">
-            <div className="flex flex-col gap-6">
-              <h3 className="text-xs uppercase tracking-[0.16em] text-text-muted">
-                If you are buying or renting
-              </h3>
-              <Steps items={BUYER_STEPS} />
-            </div>
-            <div className="flex flex-col gap-6">
-              <h3 className="text-xs uppercase tracking-[0.16em] text-text-muted">
-                If you are selling
-              </h3>
-              <Steps items={SELLER_STEPS} />
-            </div>
+        <Container className="grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
+          <div className="flex flex-col gap-5">
+            <VerifiedMark className="size-14 text-glaze-500" />
+            <SectionHeading
+              title="What the verified badge means"
+              description="A listing carries the badge only after our team has checked three things. A listing without it has been reviewed, but not yet checked."
+            />
+          </div>
+          <div className="flex flex-col gap-6">
+            <dl className="flex flex-col">
+              {REQUIRED_CHECKS.map(([label, body]) => (
+                <div
+                  key={label}
+                  className="grid gap-1 border-b border-border py-5 first:pt-0 sm:grid-cols-[9rem_1fr]"
+                >
+                  <dt className="font-display text-xl">{label}</dt>
+                  <dd className="text-text-muted">{body}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-text-muted">
+              We can also check {EXTRA_CHECKS.slice(0, -1).join(', ')} and {EXTRA_CHECKS.at(-1)}.
+              Each verified listing shows exactly which checks were done, and when.
+            </p>
           </div>
         </Container>
       </Section>
 
-      {/* ------------------------------------------------------------ coverage */}
       <Section tone="sunken">
         <Container className="flex flex-col gap-10">
           <SectionHeading
-            eyebrow="Coverage"
-            title="Across the whole of Hyderabad"
-            description="We work throughout the city and the surrounding areas."
+            title="How big is that plot?"
+            description="Compare any size with 120, 240 and 500 square yards."
           />
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {HYDERABAD_AREA_GROUPS.map((group) => (
-              <div key={group.name} className="flex flex-col gap-3">
-                <h3 className="font-display text-xl">{group.name}</h3>
-                <ul className="flex flex-col gap-1">
-                  {group.areas.map((area) => (
-                    <li key={area} className="text-sm text-text-muted">
-                      {area}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <PlaceholderNote>
-            Listing an area does not imply a property is currently available
-            there. An interactive map replaces this list in a later phase.
-          </PlaceholderNote>
+          <PlotSizes />
         </Container>
       </Section>
 
-      {/* -------------------------------------------------------- testimonials
-          Hidden entirely until real customer statements are supplied.
-          Inventing testimonials would be a false claim about the business. */}
-      {TESTIMONIALS.length > 0 && (
-        <Section>
-          <Container className="flex flex-col gap-10">
-            <SectionHeading eyebrow="Testimonials" title="What our customers say" />
-            <div className="grid gap-5 md:grid-cols-3">
-              {TESTIMONIALS.map((testimonial) => (
-                <Card key={testimonial.author}>
-                  <CardBody className="flex flex-col gap-4">
-                    <p className="text-pretty">“{testimonial.quote}”</p>
-                    <p className="text-sm text-text-muted">
-                      {testimonial.author}
-                      {testimonial.role ? ` · ${testimonial.role}` : ''}
-                    </p>
-                  </CardBody>
-                </Card>
-              ))}
-            </div>
-          </Container>
-        </Section>
-      )}
-
-      {/* ----------------------------------------------------------- final cta */}
       <Section tone="inverse">
-        <Container className="flex flex-col items-start gap-6">
-          <h2 className="font-display text-3xl md:text-4xl max-w-[20ch] text-balance">
-            Looking for your next property?
-          </h2>
-          <p className="text-ink-300 max-w-[52ch]">
-            Tell us what you need and we will find it, or list the
-            property you already have.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/buy" variant="inverse" size="lg">
-              Find a Property
-            </ButtonLink>
-            <ButtonLink
-              href="/contact"
-              size="lg"
-              className="border border-ink-700 text-text-inverse hover:bg-ink-800 bg-transparent"
-            >
-              Talk to us
+        <Container className="flex flex-col gap-12">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <h2 className="max-w-[20ch] font-display text-3xl md:text-4xl">
+              Selling or renting out in {BRAND.city}?
+            </h2>
+            <ButtonLink href="/sell" variant="inverse" size="lg">
+              List your property
             </ButtonLink>
           </div>
+          <ol className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+            {SELL_STEPS.map(([step, body], index) => (
+              <li key={step} className="flex flex-col gap-2 border-t border-ink-600 pt-4">
+                <span className="font-display text-xl">
+                  {index + 1}. {step}
+                </span>
+                <span className="text-sm text-ink-200">{body}</span>
+              </li>
+            ))}
+          </ol>
         </Container>
       </Section>
     </main>

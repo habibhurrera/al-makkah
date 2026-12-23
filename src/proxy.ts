@@ -55,6 +55,10 @@ export async function proxy(request: NextRequest) {
   // protect. Public pages continue to work.
   if (!url || !anonKey) return response;
 
+  // Only the admin area and its API have a session. Public pages must not
+  // wait on the auth service, least of all when it is having a bad day.
+  if (!path.startsWith('/admin') && !path.startsWith('/api/admin')) return response;
+
   /** Cookie writes replace the response object, so headers are re-applied. */
   const withSecurityHeaders = (next: NextResponse) => {
     next.headers.set('Content-Security-Policy', csp);

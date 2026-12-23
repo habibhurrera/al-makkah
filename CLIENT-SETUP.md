@@ -13,16 +13,15 @@ Ask for all of this before starting, because steps 1–7 stall without it.
 
 | Item | Where it ends up | Blocking? |
 |---|---|---|
-| Company name | `src/lib/brand.ts` | Yes |
-| Logo (SVG preferred) | `site-header.tsx`, `site-footer.tsx` | No — a wordmark works |
-| Brand colours | `src/app/globals.css` | No — placeholder gold works |
+| Company name | `NEXT_PUBLIC_BRAND_NAME` | Yes |
+| Logo (SVG preferred) | `src/components/layout/wordmark.tsx` | No — a wordmark works |
+| Brand colours | `src/app/globals.css` | No — the default palette works |
 | Typefaces | `src/app/layout.tsx` | No — placeholders work |
 | Phone, WhatsApp, email, office address | Admin → Settings | **Yes** — buttons hide without them |
 | City and region covered | `src/lib/brand.ts`, `prisma/seed.ts` | Yes |
 | Their real verification procedure | `Verification` checks | **Yes** — see step 6 |
-| Hero footage they own or have licensed | `../remotion` → `public/hero/` | Yes |
+| Hero film, if they want one | `NEXT_PUBLIC_HERO_VIDEO_URL` | No — the drawn hero is the default |
 | Privacy policy and terms text | New pages | Before go-live |
-| Testimonials, if any | `src/lib/placeholder-content.ts` | No — section self-hides |
 
 Everything marked "No" has a working placeholder, so the site can be stood up and demoed
 before the client has finished sending content.
@@ -31,17 +30,9 @@ before the client has finished sending content.
 
 ## 1. Name and market
 
-Edit `src/lib/brand.ts`. This is the only file that carries the company name.
-
-```ts
-export const BRAND = {
-  name: 'Acme Estates',
-  descriptor: 'Real Estate',
-  tagline: 'Buy, sell and rent verified property in <city>.',
-  city: 'Hyderabad',
-  region: 'Sindh',
-} as const;
-```
+Set `NEXT_PUBLIC_BRAND_NAME` on the deployment, then redeploy. City, region and the prefix on
+property references (`AMK-1042`) are in `src/lib/brand.ts`. Set the prefix before the first
+listing and leave it alone afterwards, because references are quoted over the phone.
 
 That propagates to the wordmark, the footer, page titles, the admin panel and the verified
 badge. **Do not** go looking for the name elsewhere — body copy is written in the first
@@ -63,17 +54,16 @@ Change the brand scale and the semantic tokens follow. Roughly ten lines rebrand
 site. Check the result at `/styleguide` before going further — it renders every primitive on
 one page.
 
-Typefaces are loaded in `src/app/layout.tsx` via `next/font/google`. Swap the two families
-and the tokens `--font-sans` / `--font-display` carry them everywhere. Self-hosted at build
-time, so no `font-src` CSP change is needed for Google Fonts.
+The typeface is loaded in `src/app/layout.tsx` via `next/font/google` and self-hosted at build
+time. Swap it there and `--font-sans` and `--font-display` carry it everywhere.
 
 ---
 
 ## 3. Logo
 
-`src/components/layout/site-header.tsx` and `site-footer.tsx` each render a text wordmark.
-Replace with an `<Image>` or inline SVG. These are the only two places, and both are marked
-with a `PLACEHOLDER WORDMARK` comment.
+`src/components/layout/wordmark.tsx` draws the mark and the name. Replace its contents and the
+header, footer and mobile menu all follow. Replace `src/app/icon.svg` for the browser tab, and
+the small mark in `src/server/share-image.tsx` for link previews.
 
 Keep the header logo under about 40px tall or the sticky header grows and eats the hero.
 
@@ -94,11 +84,19 @@ npm.cmd run db:storage              # the three buckets
 npm.cmd run admin:create            # first admin account
 ```
 
+To show the site before the client has supplied any property, run `npm.cmd run db:demo`. It adds
+14 listings labelled "Sample listing". Run `npm.cmd run db:demo:remove` before going live.
+
 Then confirm with `GET /api/health` — it reports database connectivity, reference-data
 counts, the active rate-limit store and whether lead notifications are configured.
 
 Disable public sign-ups in Supabase Auth. There is no registration page, but the setting is
 the actual guarantee.
+
+---
+
+Put the Supabase project on a paid plan before launch. Free projects pause after a week without
+activity, and every listing goes with them until someone presses Restore.
 
 ---
 
@@ -128,24 +126,10 @@ The checks live in the `Verification` model and the gating logic in
 
 ---
 
-## 7. The hero film
+## 7. The hero
 
-The client must supply footage they own or have licensed. Then:
-
-```bash
-cp <their-clip>.mp4 ../remotion/public/hero-source.mp4
-cd ../remotion
-npx remotion studio                 # dial in trimBefore against their footage
-npx remotion render HeroLoop out/construction.mp4 --muted --crf=30
-npx remotion still  HeroLoop out/construction.jpg --frame=20
-```
-
-Copy both outputs to `public/hero/` in the app. That directory is **gitignored**, so upload
-them to the deployment directly, or host them on the client's Supabase storage and set
-`NEXT_PUBLIC_HERO_VIDEO_URL` / `NEXT_PUBLIC_HERO_POSTER_URL`.
-
-Do not ship footage whose rights the client cannot evidence. Watermarks and logo cards are
-composited into frames and cannot be trimmed out.
+Nothing to do. The drawn roofscape needs no footage. To use a film the client owns, host it on
+their Supabase storage and set `NEXT_PUBLIC_HERO_VIDEO_URL` and `NEXT_PUBLIC_HERO_POSTER_URL`.
 
 ---
 

@@ -32,6 +32,8 @@ export type AdminPropertyView = {
   areaName: string;
   mediaCount: number;
   inquiryCount: number;
+  /** What has been checked so far. Null until someone records a check. */
+  verification: (Record<(typeof CHECKS)[number][0], boolean> & { notes: string | null }) | null;
 };
 
 const CHECKS = [
@@ -45,20 +47,23 @@ const CHECKS = [
 
 export function PropertyRow({ property }: { property: AdminPropertyView }) {
   const [panel, setPanel] = useState<'none' | 'verify'>('none');
-  const [statusState, statusAction, statusPending] = useActionState<
-    ActionResult | null,
-    FormData
-  >(setPropertyStatus, null);
-  const [featureState, featureAction] = useActionState<ActionResult | null, FormData>(
-    toggleFeatured,
-    null,
-  );
-  const [verifyState, verifyAction, verifyPending] = useActionState<
-    ActionResult | null,
-    FormData
-  >(saveVerification, null);
+  // One message for the row: whatever was done last.
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const [, statusAction, statusPending] = useActionState(async (_: null, form: FormData) => {
+    setResult(await setPropertyStatus(null, form));
+    return null;
+  }, null);
+  const [, featureAction] = useActionState(async (_: null, form: FormData) => {
+    setResult(await toggleFeatured(null, form));
+    return null;
+  }, null);
+  const [, verifyAction, verifyPending] = useActionState(async (_: null, form: FormData) => {
+    const saved = await saveVerification(null, form);
+    setResult(saved);
+    if (saved.ok) setPanel('none');
+    return null;
+  }, null);
 
-  const result = statusState ?? featureState ?? verifyState;
   const isPublished = property.status === 'PUBLISHED';
   const isVerified = property.verificationStatus === 'VERIFIED';
 
@@ -152,14 +157,14 @@ export function PropertyRow({ property }: { property: AdminPropertyView }) {
 
           <Link
             href={`/admin/properties/${property.id}/edit`}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong px-3 text-sm font-medium hover:bg-surface-sunken"
+            className="inline-flex h-10 items-center justify-center rounded-md border border-border-strong px-3 text-sm font-medium hover:bg-surface-sunken"
           >
             Edit
           </Link>
 
           <Link
             href={`/admin/properties/${property.id}/media`}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong px-3 text-sm font-medium hover:bg-surface-sunken"
+            className="inline-flex h-10 items-center justify-center rounded-md border border-border-strong px-3 text-sm font-medium hover:bg-surface-sunken"
           >
             {property.mediaCount === 0 ? 'Add photos' : 'Manage photos'}
           </Link>
@@ -198,7 +203,15 @@ export function PropertyRow({ property }: { property: AdminPropertyView }) {
             <div className="grid gap-2 sm:grid-cols-2">
               {CHECKS.map(([name, label, required]) => (
                 <label key={name} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name={name} value="true" className="size-4" />
+                  {/* Starts from what is recorded. Saving replaces the whole
+                      record, so a blank form would quietly remove the badge. */}
+                  <input
+                    type="checkbox"
+                    name={name}
+                    value="true"
+                    defaultChecked={property.verification?.[name] ?? false}
+                    className="size-4"
+                  />
                   {label}
                   {required && (
                     <span className="text-xs text-text-subtle">(required)</span>
@@ -207,7 +220,14 @@ export function PropertyRow({ property }: { property: AdminPropertyView }) {
               ))}
             </div>
             <Field id={`n-${property.id}`} label="Internal notes">
-              {(p) => <Textarea {...p} name="notes" rows={2} />}
+              {(p) => (
+                <Textarea
+                  {...p}
+                  name="notes"
+                  rows={2}
+                  defaultValue={property.verification?.notes ?? ''}
+                />
+              )}
             </Field>
             <div className="flex gap-3">
               <Button type="submit" size="sm" aria-busy={verifyPending}>

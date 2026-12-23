@@ -9,21 +9,14 @@ export type NavChild = { label: string; href: string };
 export type NavItem = { label: string; href: string; children?: NavChild[] };
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Home', href: '/' },
   {
     label: 'Buy',
     href: '/buy',
     children: [
       { label: 'Houses', href: '/buy?type=house' },
       { label: 'Plots', href: '/buy?type=plot' },
-    ],
-  },
-  {
-    label: 'Sell',
-    href: '/sell',
-    children: [
-      { label: 'Sell a House', href: '/sell?type=house' },
-      { label: 'Sell a Plot', href: '/sell?type=plot' },
+      { label: 'Flats', href: '/buy?type=flat' },
+      { label: 'Commercial', href: '/buy?type=commercial' },
     ],
   },
   {
@@ -32,9 +25,10 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { label: 'Houses', href: '/rent?type=house' },
       { label: 'Bungalows', href: '/rent?type=bungalow' },
-      { label: 'Flats & Apartments', href: '/rent?type=flat' },
+      { label: 'Flats', href: '/rent?type=flat' },
       { label: 'Portions', href: '/rent?type=portion' },
     ],
   },
+  { label: 'Sell', href: '/sell' },
   { label: 'Contact', href: '/contact' },
 ];
