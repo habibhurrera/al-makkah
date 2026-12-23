@@ -86,6 +86,7 @@ export default async function AdminPropertiesPage({
                 areaUnit: property.areaUnit,
                 status: property.status,
                 verificationStatus: property.verificationStatus,
+                verification: property.verification,
                 isFeatured: property.isFeatured,
                 areaName: property.areaRelation.name,
                 mediaCount: property._count.media,

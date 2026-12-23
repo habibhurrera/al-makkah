@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { BRAND } from '@/lib/brand';
 
-type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'verified';
 
 const tones: Record<Tone, string> = {
-  neutral: 'bg-surface-sunken text-text-muted border-border',
-  accent: 'bg-accent-subtle text-brand-800 border-brand-200',
-  success: 'bg-success-50 text-success-500 border-success-500/25',
-  warning: 'bg-warning-50 text-warning-500 border-warning-500/25',
-  danger: 'bg-danger-50 text-danger-500 border-danger-500/25',
+  neutral: 'bg-ink-100 text-ink-700',
+  accent: 'bg-brand-50 text-brand-700',
+  success: 'bg-success-50 text-success-500',
+  warning: 'bg-warning-50 text-warning-500',
+  danger: 'bg-danger-50 text-danger-500',
+  verified: 'bg-glaze-50 text-glaze-700',
 };
 
 export function Badge({
@@ -25,8 +25,8 @@ export function Badge({
     <span
       className={cn(
         // self-start so the badge never stretches inside a flex column.
-        'inline-flex self-start items-center gap-1.5 rounded-sm border px-2 py-1',
-        'text-xs font-medium uppercase tracking-wide',
+        'inline-flex self-start items-center gap-1.5 rounded-sm px-2 py-1',
+        'text-xs font-medium whitespace-nowrap',
         tones[tone],
         className,
       )}
@@ -36,26 +36,38 @@ export function Badge({
   );
 }
 
+/** The seal: an eight-pointed tile with a tick. */
+export function VerifiedMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn('shrink-0', className)}>
+      <path
+        fill="currentColor"
+        d="M12 1l3.200 3.300H19.700v4.500L23 12l-3.300 3.200v4.500h-4.500L12 23l-3.200-3.300H4.300v-4.500L1 12l3.300-3.200V4.300h4.500z"
+      />
+      <path d="M7.800 12.200l2.900 2.900 5.500-5.900" fill="none" stroke="#fff" strokeWidth="2" />
+    </svg>
+  );
+}
+
 /**
  * The verification badge.
  *
  * It takes a boolean that must originate from Property.verificationStatus in
- * the database. It renders NOTHING when false — there is deliberately no way
+ * the database. It renders NOTHING when false - there is deliberately no way
  * to show this badge without a backing verification record.
  */
 export function VerifiedBadge({ isVerified }: { isVerified: boolean }) {
   if (!isVerified) return null;
   return (
-    <Badge tone="success">
-      <svg
-        viewBox="0 0 16 16"
-        aria-hidden="true"
-        className="size-3.5 shrink-0"
-        fill="currentColor"
-      >
-        <path d="M8 0.8l1.9 1.4 2.3-.2.7 2.2 1.9 1.3-.9 2.2.9 2.2-1.9 1.3-.7 2.2-2.3-.2L8 15.2l-1.9-1.4-2.3.2-.7-2.2L1.2 10.5l.9-2.2-.9-2.2 1.9-1.3.7-2.2 2.3.2L8 .8zm2.9 5.1l-3.7 3.7-2-2-1.1 1.1 3.1 3.1 4.8-4.8-1.1-1.1z" />
-      </svg>
-      {BRAND.name} Verified
+    <Badge tone="verified">
+      <VerifiedMark className="size-4" />
+      Verified
     </Badge>
   );
+}
+
+/** Marks a demonstration listing. See src/lib/samples.ts. */
+export function SampleBadge({ isSample }: { isSample: boolean }) {
+  if (!isSample) return null;
+  return <Badge tone="warning">Sample listing</Badge>;
 }

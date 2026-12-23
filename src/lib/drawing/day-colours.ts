@@ -1,0 +1,42 @@
+/**
+ * The daytime drawing colours, for pictures made outside the browser, where
+ * CSS custom properties do not exist. tests/drawing-colours.test.ts keeps this
+ * equal to the --r-* values in globals.css.
+ */
+export const DAY_COLOURS: Record<string, string> = {
+  left: '#ead9bd',
+  right: '#b79f80',
+  top: '#f6ecd9',
+  deck: '#e2d0b2',
+  leftpale: '#f1e9dc',
+  rightpale: '#c0b3a2',
+  toppale: '#fbf7ef',
+  leftwarm: '#dfb894',
+  rightwarm: '#ab805f',
+  topwarm: '#efd3b4',
+  mark: '#a92f2c',
+  markdim: '#7e2424',
+  leftmark: '#c94a3f',
+  rightmark: '#8f2a28',
+  topmark: '#dc6a5a',
+  glass: '#33406f',
+  glassdim: '#26305a',
+  shut: '#4d7f86',
+  door: '#7a3b2c',
+  scoop: '#1c2547',
+  hood: '#fdf6e8',
+  tank: '#2b57a0',
+  tanktop: '#4b78c0',
+  lefttrunk: '#6d5138',
+  righttrunk: '#5c432d',
+  toptrunk: '#6d5138',
+  leaf: '#6f9a5b',
+  leafdark: '#4d7748',
+  lawn: '#a8bd84',
+  earth: '#dcb98a',
+  glaze: '#2f9aa0',
+  glazedark: '#1f7278',
+  bank: '#a88f70',
+  bankstep: '#8b7458',
+  lane: '#d5c2a2',
+};

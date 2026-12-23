@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { EmptyState } from '@/components/ui/states';
 import { SubmissionReview } from '@/components/admin/submission-review';
 import { getAreaOptions, listSubmissions } from '@/server/queries/admin';
+import { signSubmissionMedia } from '@/server/queries/media';
+import { attempt } from '@/server/attempt';
 
 export const metadata = { title: 'Submissions' };
 
@@ -22,6 +24,12 @@ export default async function SubmissionsPage({
     listSubmissions(active),
     getAreaOptions(),
   ]);
+
+  // One request for every photo on the page. If storage is down, the
+  // submissions themselves still show.
+  const paths = submissions.flatMap((submission) => submission.mediaPaths);
+  const signed = await attempt('submission media', () => signSubmissionMedia(paths));
+  const media = new Map((signed.ok ? signed.data : []).map((item) => [item.path, item]));
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +75,9 @@ export default async function SubmissionsPage({
                   : null,
                 areaValue: submission.areaValue ? Number(submission.areaValue) : null,
                 createdAt: submission.createdAt.toISOString(),
-                mediaCount: submission.mediaPaths.length,
+                media: submission.mediaPaths.map(
+                  (path) => media.get(path) ?? { path, url: null, isVideo: false },
+                ),
               }}
             />
           ))}

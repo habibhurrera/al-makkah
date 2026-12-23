@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
+import { LocationPicker } from '@/components/admin/location-picker';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody } from '@/components/ui/card';
@@ -79,7 +80,16 @@ export function PropertyEditForm({
   const showRooms = type !== 'PLOT';
 
   return (
-    <form action={action} className="flex flex-col gap-8">
+    <form
+      // Not action={action}: React empties the fields after an action, so one
+      // missing value would cost the admin everything else they had typed.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="flex flex-col gap-8"
+    >
       {!isCreate && <input type="hidden" name="propertyId" value={property.id} />}
 
       {state && (
@@ -224,31 +234,8 @@ export function PropertyEditForm({
                 />
               )}
             </Field>
-            <Field id="e-lat" label="Latitude" error={errors.latitude}>
-              {(p) => (
-                <Input
-                  {...p}
-                  name="latitude"
-                  type="number"
-                  step="any"
-                  defaultValue={property.latitude ?? ''}
-                  invalid={!!errors.latitude}
-                />
-              )}
-            </Field>
-            <Field id="e-lng" label="Longitude" error={errors.longitude}>
-              {(p) => (
-                <Input
-                  {...p}
-                  name="longitude"
-                  type="number"
-                  step="any"
-                  defaultValue={property.longitude ?? ''}
-                  invalid={!!errors.longitude}
-                />
-              )}
-            </Field>
           </div>
+          <LocationPicker latitude={property.latitude} longitude={property.longitude} errors={errors} />
         </CardBody>
       </Card>
 

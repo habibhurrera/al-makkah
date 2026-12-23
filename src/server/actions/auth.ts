@@ -12,7 +12,8 @@ const credentials = z.object({
   password: z.string().min(1, 'Enter your password'),
 });
 
-export type LoginState = { error: string | null };
+/** `email` is what was typed, so a wrong password does not clear it. */
+export type LoginState = { error: string | null; email?: string };
 
 /**
  * Admin sign-in.
@@ -26,6 +27,7 @@ export async function signIn(
   formData: FormData,
 ): Promise<LoginState> {
   const ip = clientIp(await headers());
+  const email = String(formData.get('email') ?? '').slice(0, 200);
 
   // Slow down credential stuffing. Deliberately tight - a real admin signs in
   // a handful of times a day.
@@ -35,16 +37,17 @@ export async function signIn(
       error: `Too many sign-in attempts. Try again in ${Math.ceil(
         limit.retryAfterSeconds / 60,
       )} minutes.`,
+      email,
     };
   }
 
   const parsed = credentials.safeParse({
-    email: formData.get('email'),
+    email,
     password: formData.get('password'),
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0].message };
+    return { error: parsed.error.issues[0].message, email };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -56,7 +59,7 @@ export async function signIn(
   // One message for both a wrong password and an unknown account, so the form
   // cannot be used to discover which email addresses exist.
   if (error || !data.user) {
-    return { error: 'Incorrect email or password.' };
+    return { error: 'Incorrect email or password.', email };
   }
 
   const admin = await prisma.adminUser.findUnique({
@@ -66,7 +69,7 @@ export async function signIn(
 
   if (!admin || !admin.isActive) {
     await supabase.auth.signOut();
-    return { error: 'Incorrect email or password.' };
+    return { error: 'Incorrect email or password.', email };
   }
 
   redirect('/admin');

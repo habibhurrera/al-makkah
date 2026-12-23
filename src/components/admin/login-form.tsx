@@ -19,6 +19,7 @@ export function LoginForm() {
             name="email"
             type="email"
             autoComplete="username"
+            defaultValue={state.email}
             autoFocus
             invalid={!!state.error}
           />

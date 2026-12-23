@@ -1,17 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { sellerSubmissionSchema } from '@/lib/validation/public';
+import { fileListSchema } from '@/lib/validation/files';
 import { clientIp, rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { createSupabaseAdminClient } from '@/lib/supabase/server';
-import {
-  ACCEPTED_IMAGE_TYPES,
-  ACCEPTED_VIDEO_TYPES,
-  BUCKET,
-  MAX_FILES_PER_SUBMISSION,
-  MAX_IMAGE_BYTES,
-  MAX_VIDEO_BYTES,
-  submissionObjectPath,
-} from '@/lib/storage';
+import { BUCKET, submissionObjectPath } from '@/lib/storage';
+import { signUploads } from '@/server/services/signed-upload';
 import { notifyNewLead } from '@/server/services/notify';
 
 /**
@@ -19,46 +12,32 @@ import { notifyNewLead } from '@/server/services/notify';
  *
  * A submission NEVER becomes a Property and NEVER becomes publicly visible.
  * It lands in SellerSubmission with status SUBMITTED, and only an admin can
- * convert it into a listing after verification.
+ * convert it into a listing.
  *
- * Uploads are accepted as multipart and written to the PRIVATE submissions
- * bucket by the server. The browser is never handed storage credentials, and
- * the filename supplied by the uploader is never used as a storage path.
+ * This request carries the details and a description of the files, not the
+ * files. The response includes one upload link per file, each signed for a path
+ * chosen here inside the PRIVATE submissions bucket. The browser never holds
+ * storage credentials, and the uploader's filename is never used as a path.
  */
-export const maxDuration = 60;
-
-function isAcceptedType(type: string) {
-  return ACCEPTED_IMAGE_TYPES.includes(type) || ACCEPTED_VIDEO_TYPES.includes(type);
-}
-
 export async function POST(request: NextRequest) {
   const ip = clientIp(request.headers);
   const limit = await rateLimit(`submission:${ip}`, RATE_LIMITS.sellerSubmission);
 
   if (!limit.allowed) {
     return NextResponse.json(
-      {
-        message:
-          'You have submitted several properties recently. Please try again later or call us directly.',
-      },
+      { message: 'You have sent several properties recently. Please try again later.' },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } },
     );
   }
 
-  let form: FormData;
+  let payload: { fields?: unknown; files?: unknown };
   try {
-    form = await request.formData();
+    payload = await request.json();
   } catch {
     return NextResponse.json({ message: 'Invalid request.' }, { status: 400 });
   }
 
-  const fields = Object.fromEntries(
-    [...form.entries()]
-      .filter(([, value]) => typeof value === 'string')
-      .map(([key, value]) => [key, value as string]),
-  );
-
-  const parsed = sellerSubmissionSchema.safeParse(fields);
+  const parsed = sellerSubmissionSchema.safeParse(payload?.fields);
 
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -75,98 +54,59 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const files = form.getAll('files').filter((entry): entry is File => entry instanceof File);
-
-  if (files.length > MAX_FILES_PER_SUBMISSION) {
-    return NextResponse.json(
-      { message: `Please upload no more than ${MAX_FILES_PER_SUBMISSION} files.` },
-      { status: 400 },
-    );
-  }
-
-  for (const file of files) {
-    if (!isAcceptedType(file.type)) {
-      return NextResponse.json(
-        { message: `${file.name}: only photos (JPG, PNG, WebP) and video (MP4, MOV, WebM) are accepted.` },
-        { status: 400 },
-      );
-    }
-    const isVideo = ACCEPTED_VIDEO_TYPES.includes(file.type);
-    const cap = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-    if (file.size > cap) {
-      return NextResponse.json(
-        {
-          message: `${file.name} is too large. Limit is ${cap / 1_048_576} MB for ${isVideo ? 'video' : 'photos'}.`,
-        },
-        { status: 400 },
-      );
-    }
+  const files = fileListSchema.safeParse(payload.files ?? []);
+  if (!files.success) {
+    return NextResponse.json({ message: files.error.issues[0].message }, { status: 400 });
   }
 
   // The honeypot is validated then dropped; it is never stored.
-  const { website, areaId, expectedPrice, ...data } = parsed.data;
+  const { website, area, areaId, ...data } = parsed.data;
   void website;
 
   try {
     // A supplied area must actually exist; anything else is discarded rather
     // than stored as an invalid reference.
-    let validAreaId: string | undefined;
-    if (areaId) {
-      const area = await prisma.area.findFirst({
-        where: { id: areaId, isActive: true },
-        select: { id: true },
-      });
-      validAreaId = area?.id;
-    }
+    const knownArea =
+      area || areaId
+        ? await prisma.area.findFirst({
+            where: { isActive: true, ...(area ? { slug: area } : { id: areaId }) },
+            select: { id: true },
+          })
+        : null;
 
     const submission = await prisma.sellerSubmission.create({
       data: {
-        sellerName: data.sellerName,
-        sellerPhone: data.sellerPhone,
-        sellerEmail: data.sellerEmail,
-        preferredContact: data.preferredContact,
-        type: data.type,
-        purpose: data.purpose,
-        areaId: validAreaId,
-        addressLine: data.addressLine,
-        expectedPrice: expectedPrice ?? undefined,
-        areaValue: data.areaValue,
-        areaUnit: data.areaUnit,
-        bedrooms: data.bedrooms,
-        bathrooms: data.bathrooms,
-        floors: data.floors,
-        latitude: data.latitude,
-        longitude: data.longitude,
-        description: data.description,
+        ...data,
+        areaId: knownArea?.id,
         mediaPaths: [],
         // status defaults to SUBMITTED. There is no way to set it from here.
       },
       select: { id: true },
     });
 
-    const uploadedPaths: string[] = [];
+    const reference = submission.id.slice(-8).toUpperCase();
 
-    if (files.length > 0) {
-      const supabase = createSupabaseAdminClient();
-
-      for (const file of files) {
-        const path = submissionObjectPath(submission.id, file.name);
-        const { error } = await supabase.storage
-          .from(BUCKET.submissions)
-          .upload(path, file, { contentType: file.type, upsert: false });
-
-        if (!error) uploadedPaths.push(path);
-      }
-
-      if (uploadedPaths.length > 0) {
+    // Storage trouble must not cost the submission itself: the details are
+    // already saved, and the agency can ask for photos.
+    let uploads: { path: string; url: string | null }[] = [];
+    if (files.data.length > 0) {
+      try {
+        uploads = await signUploads(
+          BUCKET.submissions,
+          files.data.map((file) => submissionObjectPath(submission.id, file.name)),
+        );
+        // Recorded now, before anything is sent, so photos are not lost if the
+        // visitor closes the page halfway. The files endpoint trims the list
+        // to what really arrived.
         await prisma.sellerSubmission.update({
           where: { id: submission.id },
-          data: { mediaPaths: uploadedPaths },
+          data: { mediaPaths: uploads.map((upload) => upload.path) },
         });
+      } catch (error) {
+        console.error('[submission] could not prepare uploads', error);
+        uploads = [];
       }
     }
-
-    const reference = submission.id.slice(-8).toUpperCase();
 
     // Stored first, notified second. A mail failure never costs a submission.
     await notifyNewLead({
@@ -178,19 +118,15 @@ export async function POST(request: NextRequest) {
       propertyRef: reference,
     });
 
+    return NextResponse.json({ id: submission.id, reference, uploads }, { status: 201 });
+  } catch (error) {
+    console.error('[submission] could not save', error);
     return NextResponse.json(
       {
-        ok: true,
-        reference,
-        filesReceived: uploadedPaths.length,
-        filesAttempted: files.length,
+        message:
+          'We could not save your property just now. Nothing you typed is lost, so please try again in a few minutes.',
       },
-      { status: 201 },
-    );
-  } catch {
-    return NextResponse.json(
-      { message: 'Could not save your submission. Please try again.' },
-      { status: 500 },
+      { status: 503 },
     );
   }
 }

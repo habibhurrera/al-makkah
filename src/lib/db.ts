@@ -22,7 +22,9 @@ function createClient(): PrismaClient {
     throw new Error('DATABASE_URL is not set. Copy .env.example to .env.local.');
   }
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
+    // Give up quickly. Without a limit an unreachable database holds every
+    // page open for ten seconds before the visitor sees anything at all.
+    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5000 }),
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
 }

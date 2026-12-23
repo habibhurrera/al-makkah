@@ -12,12 +12,8 @@ import {
   reorderPropertyMedia,
 } from '@/server/actions/media';
 import type { ActionResult } from '@/server/actions/admin';
-import {
-  ACCEPTED_IMAGE_TYPES,
-  ACCEPTED_VIDEO_TYPES,
-  MAX_IMAGE_BYTES,
-  MAX_VIDEO_BYTES,
-} from '@/lib/storage';
+import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from '@/lib/storage';
+import { ACCEPT_ATTRIBUTE, describeFile, fileProblem, putFile, shrinkPhoto } from '@/lib/upload';
 
 export type GalleryItem = {
   id: string;
@@ -35,8 +31,6 @@ export type SubmissionItem = {
   isVideo: boolean;
 };
 
-const ACCEPT = [...ACCEPTED_IMAGE_TYPES, ...ACCEPTED_VIDEO_TYPES].join(',');
-
 export function MediaManager({
   propertyId,
   gallery,
@@ -51,58 +45,75 @@ export function MediaManager({
   const [uploadState, setUploadState] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const [importState, importAction, importing] = useActionState<
-    ActionResult | null,
-    FormData
-  >(importSubmissionMedia, null);
-  const [deleteState, deleteAction] = useActionState<ActionResult | null, FormData>(
-    deletePropertyMedia,
-    null,
-  );
-  const [orderState, orderAction] = useActionState<ActionResult | null, FormData>(
-    reorderPropertyMedia,
-    null,
-  );
-
-  const message = importState ?? deleteState ?? orderState;
+  // One message for all three actions, so the latest result is the one shown.
+  const [message, setMessage] = useState<ActionResult | null>(null);
+  const [, importAction, importing] = useActionState(async (_: null, form: FormData) => {
+    const result = await importSubmissionMedia(null, form);
+    // Left ticked, a second click would add the same photos again.
+    if (result.ok) setSelected([]);
+    setMessage(result);
+    return null;
+  }, null);
+  const [, deleteAction] = useActionState(async (_: null, form: FormData) => {
+    setMessage(await deletePropertyMedia(null, form));
+    return null;
+  }, null);
+  const [, orderAction] = useActionState(async (_: null, form: FormData) => {
+    setMessage(await reorderPropertyMedia(null, form));
+    return null;
+  }, null);
 
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    if (files.length === 0) return;
+    const input = event.target;
+    const chosen = Array.from(input.files ?? []);
+    if (chosen.length === 0) return;
 
-    for (const file of files) {
-      const isVideo = ACCEPTED_VIDEO_TYPES.includes(file.type);
-      const cap = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-      if (file.size > cap) {
-        setUploadState(`${file.name} is over ${cap / 1_048_576} MB.`);
-        return;
-      }
+    const problem = chosen.map(fileProblem).find(Boolean);
+    if (problem) {
+      setUploadState(problem);
+      input.value = '';
+      return;
     }
 
-    setUploading(true);
-    setUploadState(null);
-
-    const body = new FormData();
-    body.set('propertyId', propertyId);
-    for (const file of files) body.append('files', file);
-
-    try {
-      const response = await fetch('/api/admin/property-media', {
+    const send = (body: object) =>
+      fetch('/api/admin/property-media', {
         method: 'POST',
-        body,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ propertyId, ...body }),
       });
-      const result = await response.json();
-      if (!response.ok) {
-        setUploadState(result.message ?? 'Upload failed.');
-      } else {
-        setUploadState(`Uploaded ${result.uploaded} of ${result.attempted}.`);
-        router.refresh();
+
+    setUploading(true);
+    setUploadState('Preparing');
+    try {
+      const files = await Promise.all(chosen.map(shrinkPhoto));
+      const signed = await send({ step: 'sign', files: files.map(describeFile) });
+      const plan = await signed.json();
+      if (!signed.ok) {
+        setUploadState(plan.message ?? 'Upload failed.');
+        return;
       }
+
+      // One at a time, so the gallery ends up in the order they were chosen.
+      let done = 0;
+      for (const [index, file] of files.entries()) {
+        const { path, url } = plan.uploads[index];
+        const label = `File ${index + 1} of ${files.length}`;
+        const arrived =
+          url !== null &&
+          (await putFile(url, file, (part) => setUploadState(`${label}, ${Math.round(part * 100)}%`)));
+        if (arrived && (await send({ step: 'finish', path, type: file.type })).ok) done += 1;
+      }
+      setUploadState(
+        done === files.length
+          ? `Added ${done} ${done === 1 ? 'file' : 'files'}.`
+          : `Added ${done} of ${files.length} files. Try the others again.`,
+      );
+      router.refresh();
     } catch {
       setUploadState('Could not reach the server.');
     } finally {
       setUploading(false);
-      event.target.value = '';
+      input.value = '';
     }
   }
 
@@ -124,7 +135,7 @@ export function MediaManager({
           <span className="text-sm text-text-muted">
             {gallery.length === 0
               ? 'Nothing published yet'
-              : `${gallery.length} file(s) · first one is the cover`}
+              : `${gallery.length} ${gallery.length === 1 ? 'file' : 'files'}. The first is the cover.`}
           </span>
         </div>
 
@@ -132,8 +143,8 @@ export function MediaManager({
           <Card>
             <CardBody>
               <p className="text-sm text-text-muted">
-                This listing has no photos. It will show a grey placeholder on
-                the website, and buyers routinely skip listings without images.
+                This listing has no photos. The website shows a drawing of
+                the property type until you add some.
               </p>
             </CardBody>
           </Card>
@@ -294,13 +305,12 @@ export function MediaManager({
         <input
           type="file"
           multiple
-          accept={ACCEPT}
+          accept={ACCEPT_ATTRIBUTE}
           onChange={upload}
           disabled={uploading}
           className="block w-full text-sm file:mr-4 file:h-11 file:rounded-md file:border-0 file:bg-accent file:px-5 file:text-sm file:font-medium file:text-accent-text hover:file:bg-accent-hover"
         />
-        {uploading && <p className="text-sm text-text-muted">Uploading…</p>}
-        {uploadState && <p className="text-sm text-text-muted">{uploadState}</p>}
+        <p role="status" className="text-sm text-text-muted">{uploadState}</p>
       </section>
     </div>
   );

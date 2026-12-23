@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { startTransition, useActionState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { saveSettings, type ActionResult } from '@/server/actions/admin';
@@ -13,6 +13,7 @@ export function SettingsForm({
     phone: string;
     whatsapp: string;
     email: string;
+    businessHours: string;
   };
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
@@ -21,7 +22,14 @@ export function SettingsForm({
   );
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="flex flex-col gap-5"
+    >
       <Field id="office" label="Office address">
         {(p) => <Input {...p} name="officeAddress" defaultValue={initial.officeAddress} />}
       </Field>
@@ -41,6 +49,10 @@ export function SettingsForm({
 
       <Field id="email" label="Email">
         {(p) => <Input {...p} name="email" type="email" defaultValue={initial.email} />}
+      </Field>
+
+      <Field id="hours" label="Office hours" hint="For example: Monday to Saturday, 10am to 7pm.">
+        {(p) => <Input {...p} name="businessHours" defaultValue={initial.businessHours} />}
       </Field>
 
       {state && (

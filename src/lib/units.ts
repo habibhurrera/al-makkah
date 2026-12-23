@@ -1,4 +1,4 @@
-import { AreaUnit } from '@/generated/prisma';
+import type { AreaUnit } from '@/generated/prisma';
 
 /**
  * Area handling.
@@ -54,6 +54,20 @@ export function toSqFt(value: number, unit: AreaUnit): number {
 export function formatArea(value: number, unit: AreaUnit): string {
   const rounded = Number.isInteger(value) ? value : Number(value.toFixed(2));
   return `${rounded.toLocaleString('en-PK')} ${AREA_UNIT_LABEL[unit]}`;
+}
+
+/** The same area in another unit, for showing a size the way each buyer thinks. */
+export function convertArea(value: number, from: AreaUnit, to: AreaUnit): number {
+  return (value * SQ_FT_PER_UNIT[from]) / SQ_FT_PER_UNIT[to];
+}
+
+/**
+ * Asking price divided by size, per square yard - the figure local buyers use
+ * to compare plots of different sizes. Null when there is no usable size.
+ */
+export function pricePerSqYd(price: number, value: number, unit: AreaUnit): number | null {
+  const yards = convertArea(value, unit, 'SQ_YD');
+  return yards > 0 && price > 0 ? Math.round(price / yards) : null;
 }
 
 /**

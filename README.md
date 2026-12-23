@@ -7,11 +7,11 @@ Not a brochure site. Four systems sharing one property engine:
 | System | What it is |
 |---|---|
 | Marketing site | Home, contact — premium, architectural, trust-first |
-| Video hero | A construction film rendered by a Remotion pipeline |
+| Drawn hero | A Hyderabad roofscape that answers the search form, lit for the time of day |
 | Public marketplace | Buy and Rent, server-side search and filtering, SEO-indexable property pages |
 | Private back office | Seller submissions, verification workflow, lead inbox, admin dashboard |
 
-**Branding is data, not code.** One file — `src/lib/brand.ts` — carries the company name. Body copy is written in the first person throughout, so it reads correctly for any client without rewriting. See [CLIENT-SETUP.md](CLIENT-SETUP.md) for the onboarding runbook.
+**Branding is data, not code.** One setting, `NEXT_PUBLIC_BRAND_NAME`, carries the company name. Body copy is written in the first person throughout, so it reads correctly for any client without rewriting. See [CLIENT-SETUP.md](CLIENT-SETUP.md) for the onboarding runbook.
 
 ---
 
@@ -28,8 +28,8 @@ Not a brochure site. Four systems sharing one property engine:
 9. [How a property reaches the website](#how-a-property-reaches-the-website)
 10. [The verification badge](#the-verification-badge)
 11. [Media and storage](#media-and-storage)
-12. [The hero film](#the-hero-film)
-13. [The location map](#the-location-map)
+12. [The homepage hero](#the-homepage-hero)
+13. [The maps](#the-maps)
 14. [Design system](#design-system)
 15. [Deployment](#deployment)
 16. [Decisions and why](#decisions-and-why)
@@ -76,8 +76,9 @@ be committed.
 | `RESEND_API_KEY` | Resend → API keys | Optional. Without it, no lead email is sent |
 | `LEAD_NOTIFY_TO` | — | Optional. Comma-separated recipients |
 | `LEAD_NOTIFY_FROM` | — | Optional. Must be a verified sending domain |
-| `NEXT_PUBLIC_HERO_VIDEO_URL` | — | Optional. Defaults to `/hero/construction.mp4` |
-| `NEXT_PUBLIC_HERO_POSTER_URL` | — | Optional. Defaults to `/hero/construction.jpg` |
+| `NEXT_PUBLIC_BRAND_NAME` | — | The company name shown everywhere. Defaults to "Your Company" |
+| `NEXT_PUBLIC_HERO_VIDEO_URL` | — | Optional. A film in place of the drawn hero |
+| `NEXT_PUBLIC_HERO_POSTER_URL` | — | Optional. Its still image |
 
 Every optional group degrades to a working default. Nothing in the second half of that table
 is required to run the site.
@@ -107,6 +108,8 @@ already contain the project ref and region. Replace the whole line, then swap
 | `npm.cmd run db:migrate` | Create and apply a migration (development) |
 | `npm.cmd run db:deploy` | Apply migrations (production) |
 | `npm.cmd run db:seed` | Seed 42 Hyderabad areas, 20 amenities, site settings |
+| `npm.cmd run db:demo` | Add 14 sample listings, each labelled as a sample. Asks first |
+| `npm.cmd run db:demo:remove` | Remove them. Real listings are not touched |
 | `npm.cmd run db:storage` | Create the three storage buckets, idempotent |
 | `npm.cmd run db:studio` | Prisma Studio |
 | `npm.cmd run admin:create` | Create an admin account |
@@ -131,7 +134,9 @@ src/
 │  │   ├─ buy/ rent/       Marketplace, server-side filtered
 │  │   ├─ sell/            Public property submission
 │  │   ├─ contact/         Enquiry form plus configured contact channels
-│  │   ├─ property/[slug]/ Property detail page
+│  │   ├─ property/[slug]/ Property detail page and its link preview image
+│  │   ├─ area/[slug]/     One page per locality
+│  │   ├─ shortlist/       Saved properties, compared side by side
 │  │   └─ styleguide/      Internal design-system review page (noindex)
 │  ├─ admin/               Outside the public group, so it never renders public chrome
 │  │   ├─ login/
@@ -142,13 +147,15 @@ src/
 │  │   │   └─ [id]/media/  Gallery manager
 │  │   ├─ leads/
 │  │   └─ settings/        Contact details shown across the site
-│  ├─ api/                 health · inquiries · seller-submissions · admin/property-media
+│  ├─ api/                 health · properties · inquiries · seller-submissions · admin/property-media
 │  ├─ robots.ts sitemap.ts
 │  └─ globals.css          Design tokens
 ├─ components/
 │  ├─ ui/                  Primitives — button, badge, card, field, states, layout
 │  ├─ property/            Card, filters, results, location map
-│  ├─ hero/                Video hero and its browser-only video layer
+│  ├─ hero/                Drawn hero, search form, optional film
+│  ├─ home/                City map, plot size comparison
+│  ├─ shortlist/           Save button and comparison table
 │  ├─ forms/               Inquiry form, seller form
 │  ├─ admin/               Admin-only components
 │  └─ layout/              Header, footer
@@ -254,7 +261,9 @@ That is the right trade inside `/admin`, where a hostile script reaches a sessio
 privileged actions, and where the pages are dynamic anyway. It is the wrong trade on public
 marketing pages, which are cacheable and where the injection vector does not exist: nothing
 public renders user content as HTML. React escapes every string it prints, and the only
-`dangerouslySetInnerHTML` on the site is a JSON-LD block, which browsers do not execute.
+`dangerouslySetInnerHTML` on the site is a JSON-LD block. Browsers do not execute JSON-LD, but
+text containing `</script>` would end the block early, so it goes through `serialiseJsonLd()`,
+which escapes it. Do not write listing text into a script tag any other way.
 
 So public pages take `script-src 'self' 'unsafe-inline'` and are statically rendered;
 `/admin` and `/api` keep `'nonce-…' 'strict-dynamic'`. Every other directive is identical in
@@ -283,16 +292,23 @@ right failure direction for a contact form. `GET /api/health` reports which stor
 npm.cmd test
 ```
 
-42 tests across five files, run with Vitest. They deliberately target the claims this README
-makes rather than chasing a coverage number:
+77 tests across nine files, run with Vitest. They target the claims this README makes rather
+than a coverage number:
 
 | File | What it pins down |
 |---|---|
 | `tests/validation.test.ts` | Privileged fields are stripped from public input; honeypot rejects; coordinates bounded to the region; search pagination capped |
+| `tests/real-form-input.test.ts` | What people really type: phones with spaces, empty optional fields, lowercase and broken search links |
+| `tests/json-ld.test.ts` | A listing's text cannot break out of the structured-data script |
+| `tests/public-rules.test.ts` | Upload types and sizes; samples are always labelled; the hero follows Hyderabad time |
+| `tests/drawing-colours.test.ts` | Drawings on link previews match the ones on the site |
 | `tests/storage.test.ts` | A crafted filename cannot escape its folder; every upload key is unique; extensions are sanitised |
 | `tests/csp.test.ts` | Nonce and `strict-dynamic` on the admin policy; no `unsafe-eval` in production; hosts named not wildcarded; the public policy stays strict everywhere except `script-src` |
 | `tests/rate-limit.test.ts` | The budget is exactly the budget; callers counted separately; windows expire |
 | `tests/units.test.ts` | Every unit converts correctly, so filtering and sorting compare like with like |
+
+GitHub Actions runs lint, types, tests and a build on every pull request. The build runs with no
+database on purpose: that is what a deploy during a database outage looks like.
 
 These are pure-function tests and need no database, so they run in under a second and are
 safe in CI. `server-only` is aliased to an empty module in `vitest.config.ts` — that package
@@ -404,6 +420,11 @@ path that renders the badge without a backing verification record.
 
 ## Media and storage
 
+Files go from the browser straight to Supabase. The site checks the name, type and size, then
+signs a link that is good for one file at one path. Vercel refuses any request over 4.5 MB, so
+files sent through the site itself would fail for most phone photos. Photos are also shrunk in
+the browser first, which saves the seller's data and removes the GPS position.
+
 Three Supabase buckets, created by `npm run db:storage`:
 
 | Bucket | Access | Limit |
@@ -444,72 +465,40 @@ thumbnail too. The resize also strips EXIF, which on a phone photo carries GPS c
 
 ---
 
-## The hero film
+## The homepage hero
 
-The homepage hero is a looping, muted video behind the headline. The film is dimmed and
-desaturated in CSS and covered by two scrim layers: a flat wash that guarantees a contrast
-floor whatever frame is on screen, and a directional gradient for depth behind the copy —
-bottom-to-top on phones, left-to-right from `md` up.
+The hero is a drawing of a Hyderabad neighbourhood: flat roofs, water tanks, a tiled dome and
+the wind catchers the city was known for. It is a picture of the place rather than of one
+building, so it needs no footage and no client photography.
 
-The poster is server-rendered and is the LCP element, so the section is never empty. The video
-layer mounts in the browser and fades in once it can play. Three visitors never get the video:
-reduced-motion, Save-Data, and 2G-class connections. Those are read through
-`useSyncExternalStore`, so the server snapshot is simply "no video".
+- It is lit for the hour in Hyderabad: day, dusk or night (`src/lib/daylight.ts`).
+- Choosing a property type, or clicking a building, lights up that kind of building and fades
+  the rest. The search form beside it works the same with a keyboard or screen reader.
+- `scripts/build-roofscape.mts` generates it from the shapes in `src/lib/drawing/`. The same
+  shapes draw the stand-in for a listing that has no photos, always captioned as a drawing.
 
-### The film is generated, not filmed
-
-The shipped hero is **drawn from the dimensioned house design**, not shot: `HeroBuild` in the
-Remotion project projects the real column grid, slabs, cantilever and roof into an axonometric
-view and builds them in sequence. It is original work with no third-party rights attached,
-which is why `public/hero/` ships in the repo.
-
-It is also tiny. Sixteen seconds of flat-shaded polygons encode to **168 kB** at 720p — about
-twenty times smaller than the equivalent live-action clip, which matters on mobile data.
-
-```bash
-npx remotion render HeroBuild out/build.mp4 --muted --crf=30
-npx remotion still  HeroBuild out/build.jpg --frame=360
-```
-
-A `HeroLoop` composition also exists for when a client supplies real footage. Remotion is the authoring step, not a runtime dependency — the site plays a plain
-`<video>` file. Putting a React video runtime on the page to play what `<video>` plays for
-free would be a poor trade.
-
-```bash
-npx remotion render HeroLoop out/construction.mp4 --muted --crf=30
-npx remotion still  HeroLoop out/construction.jpg --frame=20
-```
-
-The composition trims to the useful segment, normalises to 1280×720 at 25 fps, strips audio,
-and fades from and to black at both ends so the browser's `loop` has no visible seam. It takes
-`src`, `trimBefore` and `fadeSeconds` as props and knows nothing about the footage, so a client
-supplies their own clip and re-renders.
-
-720p rather than 1080p, and CRF 30 rather than 26: at hero size behind a scrim the two are
-visually indistinguishable, and it halves the bytes on mobile data.
-
-> **Swapping in real footage.** Drop the clip at `remotion/public/hero-source.mp4`, adjust
-> `trimBefore`, and render `HeroLoop` instead. Only use footage the client owns — watermarks
-> and logo cards are composited into frames and cannot be trimmed out.
+**Using a film instead.** Set `NEXT_PUBLIC_HERO_VIDEO_URL`. The construction film is still in
+the repository, so `/hero/construction.mp4` brings it back exactly as it was. Visitors who ask
+for reduced motion or reduced data get the poster image only. Only use footage the client owns.
 
 ---
 
-## The location map
+## The maps
 
-`src/components/property/property-map.tsx`
+| Where | What it is |
+|---|---|
+| Homepage and area pages | A drawing of the city from OpenStreetMap data, saved in `public/map/`. No tiles, no script |
+| Buy and Rent, map view | Leaflet, with each price as a marker |
+| Property page | Leaflet, with a shaded circle around the point |
+| Admin, edit a listing | Leaflet. Click to set the location |
 
-A property page with stored coordinates shows a Leaflet map: OpenStreetMap tiles, a marker,
-and a shaded circle around it, with a "Get directions" link to Google Maps.
+The circle on the property page is deliberate. Coordinates come from the seller's phone or from
+an admin's click, both accurate to a plot and not a doorstep, and a sharp pin would claim more.
 
-The circle is not decoration. Coordinates come either from the seller's phone at submission
-time or from an admin typing them in — both accurate to a plot, not a doorstep. A sharp pin
-would claim precision the data does not have.
+Leaflet loads only when a map comes into view. `scripts/build-city-map.mts` rebuilds the city
+drawing. The OpenStreetMap credit under each map is a condition of using the data: keep it.
 
-Leaflet loads through `dynamic(..., { ssr: false })`, so marketplace pages never download it.
-The marker is a `CircleMarker` drawn as SVG, so there are no marker image assets to break, and
-its colour is read from the `--accent` token at render time.
-
-> **Changing tile provider.** `TILE_URL` in `property-map.tsx` is the one line to change.
+> **Changing tile provider.** `src/lib/map-tiles.ts` is the one file to change.
 > OpenStreetMap's public tiles are free and keyless, but their usage policy is written for
 > modest traffic. A busy deployment should move to a provider with an SLA and add that host to
 > `img-src` in `src/lib/security/csp.ts`. Changing one without the other shows a grey map.
@@ -524,14 +513,10 @@ Components reference **semantic tokens** (`--accent`, `--surface`, `--text`, `--
 which point at a **brand scale**. Editing about ten lines in one file rebrands the entire site
 — no component changes.
 
-- 11-step warm neutral scale, deliberately not blue-grey
-- Major-third type scale, body line-height 1.65 for long property descriptions
-- Restrained radii (2–12px); heavy rounding makes listings look like consumer app cards
-- One easing curve, three durations, nothing over 400ms on interface elements
-- Global `:focus-visible` ring and a global `prefers-reduced-motion` override
-
-> **Branding is a placeholder.** The gold accent and the Geist / Playfair Display typefaces
-> are stand-ins, labelled as such on the styleguide page.
+- Ajrak indigo and madder red, with the turquoise of Hala tiles for verified marks
+- One type family, Archivo, set wide for headings
+- Radii of 2 to 10px, one easing curve, nothing over 400ms on interface elements
+- A visible focus ring everywhere, and `prefers-reduced-motion` respected everywhere
 
 ---
 
@@ -544,8 +529,7 @@ Vercel, deploying from `main`. Every push deploys automatically; a build takes a
 3. Settings → Environment Variables → paste the contents of `.env.local`
 4. Confirm `SUPABASE_SERVICE_ROLE_KEY` did **not** get a `NEXT_PUBLIC_` prefix — that would
    inline it into the browser bundle and hand every visitor full database access
-5. Upload the hero film and poster, since `public/hero/` is gitignored
-6. Redeploy; environment variables only take effect on a new build
+5. Redeploy; environment variables only take effect on a new build
 
 Migrations are **not** run by the build. Run them deliberately from a machine that has
 `DIRECT_URL`, so a failed build cannot leave a half-migrated database.
@@ -553,6 +537,24 @@ Migrations are **not** run by the build. Run them deliberately from a machine th
 `GET /api/health` returns database connectivity, reference-data counts, which rate-limit store
 is active and whether lead notifications are configured. It returns an opaque 503 on failure
 rather than leaking the reason.
+
+---
+
+## When the database is down
+
+A free Supabase project pauses after a week without activity, and its address stops resolving.
+`vercel.json` has a daily job that calls `/api/health`, which reads the database, to keep it
+awake. It is not a guarantee: a production site should be on a paid plan.
+
+To bring a paused project back, open it in the Supabase dashboard and press **Restore**.
+
+Meanwhile the public site stays up:
+
+- Listings already viewed keep showing their last good copy
+- Buy and Rent say listings are not loading. They never say there are none
+- Forms keep what was typed. If the database refuses an enquiry, it is emailed instead when
+  lead email is configured, and otherwise the visitor is told it was not sent
+- `/api/health` returns 503, so an uptime monitor pointed at it will notice first
 
 ---
 
@@ -566,13 +568,15 @@ rather than leaking the reason.
 | Sub-categories as query params, not routes | `/buy?type=house` and `/buy?type=plot` are one marketplace with a filter — one property engine behind everything |
 | Filtering in Postgres, never in the browser | Indexed columns, bounded page sizes; the browser never receives the listing set |
 | `refNo` and `slug` immutable after creation | The reference is quoted to buyers by phone; changing the slug breaks every shared link and search result |
+| Unknown search parameters are ignored one by one | A shared link with one bad value should still show results, not an unfiltered page |
+| Sample listings labelled from their reference | Anything starting `DEMO-` shows "Sample listing" and stays out of search engines. No flag to forget |
 | Remotion for authoring, `<video>` for playback | Remotion generates the hero from geometry and normalises the output; shipping its player to play a static file would not |
 | CSP nonces on `/admin` only | Nonces force per-request rendering. Worth 850ms on pages holding a session; not worth it on cacheable marketing pages with no HTML injection vector |
 | Thumbnails generated on write, not on read | An on-demand resizer needs a cache, a cache key and an eviction story. Generating once at upload is a single write path and no runtime moving parts |
 | Leaflet over an embedded map iframe | An iframe is a third-party frame reading the visitor's IP on every property page. Leaflet renders locally and only fetches tile images |
 | CSP nonces over experimental hash-based SRI | SRI would have kept the route cache, but it is an experimental flag. That is a liability in code someone else maintains |
 | Notifications optional, database first | A fresh deployment has no mailbox. A hard dependency on one would make the enquiry form fail for a client who has not configured it |
-| Testimonials array empty | Inventing customer quotes would be a false claim. The section hides itself until real ones exist |
+| No testimonials section | Inventing customer quotes would be a false claim. Add one when real ones exist |
 | Admin panel outside the `(public)` route group | It never renders public navigation, and no link leads there from the website |
 
 ---
@@ -586,14 +590,11 @@ rather than leaking the reason.
 - Office address, phone, WhatsApp, email — added at Admin → Settings
 - **The real verification procedure** — the six checks are a placeholder
 - Testimonials
-- Licensed hero footage
 - Privacy policy and terms
 
 **Not implemented:**
 
-- Picking a listing's location by clicking a map in the admin form — coordinates are still
-  typed by hand
-- Public user accounts, favourites, saved searches
+- Public user accounts and saved searches. The shortlist lives in the visitor's own browser
 - `Project` entity for an agency's own developments — `Property.projectId` is reserved and
   inert
 - Integration tests against a live database; the workflows that need one are still verified

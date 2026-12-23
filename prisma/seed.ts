@@ -1,7 +1,7 @@
 import { config as loadEnv } from 'dotenv';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma';
-import { HYDERABAD_AREAS } from '../src/lib/hyderabad-areas';
+import { areaSlug, HYDERABAD_AREAS } from '../src/lib/hyderabad-areas';
 
 // The seed runs outside Next.js, which is what loads .env.local normally.
 loadEnv({ path: '.env.local', quiet: true });
@@ -39,13 +39,6 @@ const AMENITIES = [
   'Park Facing',
 ];
 
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
 async function main() {
   const connectionString = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
   if (!connectionString) {
@@ -56,7 +49,7 @@ async function main() {
   });
 
   for (const [index, name] of HYDERABAD_AREAS.entries()) {
-    const slug = slugify(name);
+    const slug = areaSlug(name);
     await prisma.area.upsert({
       where: { slug },
       update: { name, sortOrder: index },
@@ -65,7 +58,7 @@ async function main() {
   }
 
   for (const name of AMENITIES) {
-    const slug = slugify(name);
+    const slug = areaSlug(name);
     await prisma.amenity.upsert({
       where: { slug },
       update: { name },

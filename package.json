@@ -13,6 +13,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
+    "db:demo": "tsx scripts/seed-demo.mts",
+    "db:demo:remove": "tsx scripts/seed-demo.mts --remove",
     "postinstall": "prisma generate",
     "db:storage": "tsx scripts/setup-storage.mts",
     "admin:create": "tsx scripts/create-admin.mts",

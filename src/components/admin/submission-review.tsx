@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { type FormEvent, startTransition, useActionState, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -33,7 +33,7 @@ export type SubmissionView = {
   latitude: number | null;
   longitude: number | null;
   description: string | null;
-  mediaCount: number;
+  media: { path: string; url: string | null; isVideo: boolean }[];
   rejectionReason: string | null;
   convertedPropertyId: string | null;
   createdAt: string;
@@ -47,6 +47,18 @@ const STATUS_TONE = {
   APPROVED: 'success',
   REJECTED: 'danger',
 } as const;
+
+/**
+ * Used in place of action={...}: React empties a form after its action runs,
+ * so one rejected field would cost staff everything else they had typed.
+ */
+function keepInput(action: (form: FormData) => void) {
+  return (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    startTransition(() => action(form));
+  };
+}
 
 export function SubmissionReview({
   submission,
@@ -65,7 +77,6 @@ export function SubmissionReview({
     FormData
   >(rejectSubmission, null);
 
-  const result = approveState ?? rejectState;
   const isClosed =
     submission.status === 'APPROVED' || submission.status === 'REJECTED';
 
@@ -135,7 +146,11 @@ export function SubmissionReview({
           </div>
           <div className="sm:col-span-2">
             <dt className="text-text-muted">Address given</dt>
-            <dd className="font-medium">{submission.addressLine ?? '—'}</dd>
+            <dd className="font-medium">
+              {[submission.addressLine, areas.find((area) => area.id === submission.areaId)?.name]
+                .filter(Boolean)
+                .join(', ') || '—'}
+            </dd>
           </div>
           <div>
             <dt className="text-text-muted">Location pin</dt>
@@ -154,10 +169,16 @@ export function SubmissionReview({
               )}
             </dd>
           </div>
-          <div>
-            <dt className="text-text-muted">Files uploaded</dt>
-            <dd className="font-medium">{submission.mediaCount}</dd>
-          </div>
+          {submission.sellerEmail && (
+            <div>
+              <dt className="text-text-muted">Email</dt>
+              <dd className="font-medium break-all">
+                <a className="text-accent underline underline-offset-4" href={`mailto:${submission.sellerEmail}`}>
+                  {submission.sellerEmail}
+                </a>
+              </dd>
+            </div>
+          )}
         </dl>
 
         {submission.description && (
@@ -166,18 +187,45 @@ export function SubmissionReview({
           </div>
         )}
 
+        {submission.media.length > 0 ? (
+          <ul className="flex flex-wrap gap-3" aria-label="Photos and videos">
+            {submission.media.map((file, index) => (
+              <li key={file.path}>
+                {file.url ? (
+                  <a
+                    href={file.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="grid h-24 w-32 place-items-center overflow-hidden rounded-md bg-surface-sunken text-sm underline underline-offset-4"
+                  >
+                    {file.isVideo ? (
+                      `Video ${index + 1}`
+                    ) : (
+                      // A private link that expires, so the image optimiser cannot cache it.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={file.url}
+                        alt={`Photo ${index + 1}`}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </a>
+                ) : (
+                  <span className="grid h-24 w-32 place-items-center rounded-md bg-surface-sunken px-2 text-center text-xs text-text-muted">
+                    Could not load this file
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-text-muted">No photos sent.</p>
+        )}
+
         {submission.rejectionReason && (
           <p className="text-sm text-danger-500">
             Rejected: {submission.rejectionReason}
-          </p>
-        )}
-
-        {result && (
-          <p
-            role="status"
-            className={`text-sm ${result.ok ? 'text-success-500' : 'text-danger-500'}`}
-          >
-            {result.message}
           </p>
         )}
 
@@ -191,7 +239,7 @@ export function SubmissionReview({
         )}
 
         {mode === 'approve' && (
-          <form action={approveAction} className="flex flex-col gap-4 border-t border-border pt-5">
+          <form onSubmit={keepInput(approveAction)} className="flex flex-col gap-4 border-t border-border pt-5">
             <input type="hidden" name="submissionId" value={submission.id} />
             <p className="text-sm text-text-muted">
               This creates a <strong>draft</strong> listing. It is not published
@@ -240,6 +288,12 @@ export function SubmissionReview({
               </Field>
             </div>
 
+            {approveState && !approveState.ok && (
+              <p role="alert" className="text-sm text-danger-500">
+                {approveState.message}
+              </p>
+            )}
+
             <div className="flex gap-3">
               <Button type="submit" aria-busy={approving} disabled={approving}>
                 {approving ? 'Creating…' : 'Create draft listing'}
@@ -252,7 +306,7 @@ export function SubmissionReview({
         )}
 
         {mode === 'reject' && (
-          <form action={rejectAction} className="flex flex-col gap-4 border-t border-border pt-5">
+          <form onSubmit={keepInput(rejectAction)} className="flex flex-col gap-4 border-t border-border pt-5">
             <input type="hidden" name="submissionId" value={submission.id} />
             <Field
               id={`r-${submission.id}`}
@@ -262,6 +316,12 @@ export function SubmissionReview({
             >
               {(p) => <Textarea {...p} name="reason" rows={3} />}
             </Field>
+            {rejectState && !rejectState.ok && (
+              <p role="alert" className="text-sm text-danger-500">
+                {rejectState.message}
+              </p>
+            )}
+
             <div className="flex gap-3">
               <Button type="submit" aria-busy={rejecting} disabled={rejecting}>
                 {rejecting ? 'Saving…' : 'Confirm rejection'}

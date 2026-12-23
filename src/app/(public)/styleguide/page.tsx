@@ -72,9 +72,8 @@ export default function StyleguidePage() {
       <Section>
         <Container>
           <SectionHeading
-            eyebrow="Internal"
             title="Design system"
-            description="Every colour and typeface below is a placeholder until the real branding is supplied. Components read semantic tokens, so a rebrand changes one file."
+            description="Every colour and typeface below is a default until the real branding is supplied. Components read semantic tokens, so a rebrand changes one file."
           />
         </Container>
       </Section>

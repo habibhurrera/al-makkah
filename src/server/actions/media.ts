@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { listingChanged } from '@/server/listing-changed';
 import { prisma } from '@/lib/db';
 import { requireAdmin, writeAuditLog } from '@/server/auth';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
@@ -145,17 +146,14 @@ export async function importSubmissionMedia(
   });
 
   revalidatePath(`/admin/properties/${property.id}/media`);
-  revalidatePath(`/property/${property.slug}`);
-  revalidatePath('/buy');
-  revalidatePath('/rent');
-  revalidatePath('/');
+  listingChanged(property.slug);
 
   return {
     ok: imported > 0,
     message:
       failures.length > 0
-        ? `Published ${imported} file(s); ${failures.length} could not be copied.`
-        : `Published ${imported} file(s) to the listing.`,
+        ? `Added ${imported} to the listing. ${failures.length} could not be copied.`
+        : `Added ${imported} ${imported === 1 ? 'file' : 'files'} to the listing.`,
   };
 }
 
@@ -194,9 +192,7 @@ export async function deletePropertyMedia(
   });
 
   revalidatePath(`/admin/properties/${media.property.id}/media`);
-  revalidatePath(`/property/${media.property.slug}`);
-  revalidatePath('/buy');
-  revalidatePath('/rent');
+  listingChanged(media.property.slug);
 
   return { ok: true, message: 'File removed from the listing.' };
 }
@@ -252,10 +248,7 @@ export async function reorderPropertyMedia(
   );
 
   revalidatePath(`/admin/properties/${media.propertyId}/media`);
-  revalidatePath(`/property/${media.property.slug}`);
-  revalidatePath('/buy');
-  revalidatePath('/rent');
-  revalidatePath('/');
+  listingChanged(media.property.slug);
 
   return { ok: true, message: 'Order updated.' };
 }
